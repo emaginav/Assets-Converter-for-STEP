@@ -36,7 +36,10 @@ laptop does not allow this, ask your IT department.
    `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
    the messages, in a warning at the end, and per image in the report's
    **Guidelines** sheet. On a background that is not white the product size
-   cannot be measured, so those images say "check by eye". The guide's CMYK
+   cannot be measured, so those images say "check by eye". dpi is judged
+   only when the file contains one; otherwise the report says "unknown". The
+   tool never writes 300 dpi into a file, since that number does not change
+   the pixels. The guide's CMYK
    rule is not checked: converting to JPG always gives RGB, which is what
    the webshop uses.
 3. **Make zip files.** Click **Make zip files**. The images are bundled into

@@ -8,7 +8,7 @@ The rules, from "PDX Training - How to submit images via PDX" (page 6) and
   - JPG only                     -> the file must really be a JPEG; a .png
                                     renamed to .jpg is copied along as-is
   - 1500 to 3000 px on the longest side
-  - 300 dpi
+  - 300 dpi                      -> only a dpi that is in the file is judged
   - the product takes at least 90% of the picture (no blank space around it)
   - naming: SAPCODE.jpg, SAPCODE_d1.jpg, ... no space, dot or comma
 
@@ -19,6 +19,13 @@ the width but never the height, so requiring both would fail every pen.
 On a background that is not white (a photo on a desk, a grey studio) the
 product cannot be told apart from it; those images are listed as "check by
 eye" instead of being guessed at.
+
+dpi is only a number stored in the file; the pixels are the same whether it
+says 72 or 300, and the real quality rule is the pixel size above. So the
+tool never writes 300 into a file to make the check pass. A dpi that is in
+the file and is not 300 is reported; a file without one (webp, avif and most
+downloads) shows "unknown" and is not counted as a problem. Pillow writes 1
+dpi into a TIFF that had no resolution, so 1 also counts as unknown.
 
 The Assets Guide also asks for CMYK. That rule is not applied, by decision:
 converting to JPG means RGB (the webshop shows RGB, the PDX training does
@@ -45,15 +52,14 @@ WHITE_LEVEL = 235
 # round of 2,000 images fast.
 MEASURE_SIZE = 600
 
-# Problem kinds, in the order the report lists them. "dpi" is kept apart in
-# the messages because it is a label in the file rather than a visible flaw.
+# Problem kinds, in the order the report lists them.
 KINDS = {
     "format": "not a real JPEG",
     "small": f"smaller than {MIN_LONGEST_SIDE} px",
     "large": f"larger than {MAX_LONGEST_SIDE} px",
     "fill": f"product fills less than {MIN_PRODUCT_FILL:.0%}",
     "name": "name not SAPCODE.jpg / SAPCODE_dN.jpg",
-    "dpi": f"not {REQUIRED_DPI} dpi",
+    "dpi": f"with a dpi other than {REQUIRED_DPI}",
     "eye": "check by eye (background not white)",
 }
 
@@ -63,7 +69,7 @@ class Check:
     name: str
     width: int = 0
     height: int = 0
-    dpi: str = ""
+    dpi: str = ""                   # "" when the file has no (real) dpi
     mode: str = ""
     fill: float | None = None       # None when it could not be measured
     problems: dict = field(default_factory=dict)   # kind -> message
@@ -78,6 +84,8 @@ def _dpi_text(info):
     if not dpi:
         return ""
     x, y = (round(float(v)) for v in dpi)
+    if x <= 1 and y <= 1:
+        return ""       # a placeholder, not a resolution anyone set
     return str(x) if x == y else f"{x}x{y}"
 
 
@@ -140,9 +148,8 @@ def check_image(path):
     elif check.longest > MAX_LONGEST_SIDE:
         check.problems["large"] = f"{check.longest} px (max {MAX_LONGEST_SIDE})"
 
-    if check.dpi != str(REQUIRED_DPI):
-        check.problems["dpi"] = (f"{check.dpi} dpi" if check.dpi else "no dpi") + \
-            f" (needs {REQUIRED_DPI})"
+    if check.dpi and check.dpi != str(REQUIRED_DPI):
+        check.problems["dpi"] = f"{check.dpi} dpi (needs {REQUIRED_DPI})"
 
     if check.fill is None:
         check.problems["eye"] = "background not white: product size not measured"
@@ -163,8 +170,7 @@ def count_by_kind(checks):
 
 def log_summary(checks, log, max_lines=15):
     """Writes the outcome to the message window: one line per kind, then the
-    files with a visible problem. Missing dpi alone is not listed per file;
-    it would bury the problems that matter."""
+    files with a problem."""
     if not checks:
         return
     counts = count_by_kind(checks)
@@ -178,9 +184,7 @@ def log_summary(checks, log, max_lines=15):
         if counts[kind]:
             log(f"  WARNING: {counts[kind]} image(s) {label}")
 
-    serious = [c for c in checks if set(c.problems) - {"dpi"}]
-    for c in serious[:max_lines]:
-        reasons = "; ".join(m for k, m in c.problems.items() if k != "dpi")
-        log(f"    - {c.name}: {reasons}")
-    if len(serious) > max_lines:
-        log(f"    ... and {len(serious) - max_lines} more, see the 'Guidelines' sheet in the report")
+    for c in flagged[:max_lines]:
+        log(f"    - {c.name}: {'; '.join(c.problems.values())}")
+    if len(flagged) > max_lines:
+        log(f"    ... and {len(flagged) - max_lines} more, see the 'Guidelines' sheet in the report")

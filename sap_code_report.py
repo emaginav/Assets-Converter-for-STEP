@@ -295,14 +295,13 @@ def sheet_guidelines(wb, checks):
     set_header(sheet, ["File name", "Width", "Height", "Longest side", "DPI",
                        "Colour mode", "Product fill", "Problems"])
 
-    ordered = sorted(checks, key=lambda c: (not (set(c.problems) - {"dpi"}),
-                                            not c.problems, c.name))
+    ordered = sorted(checks, key=lambda c: (not c.problems, c.name))
     for row_nr, c in enumerate(ordered, start=2):
         sheet.cell(row=row_nr, column=1, value=c.name)
         sheet.cell(row=row_nr, column=2, value=c.width)
         sheet.cell(row=row_nr, column=3, value=c.height)
         longest = sheet.cell(row=row_nr, column=4, value=c.longest)
-        dpi = sheet.cell(row=row_nr, column=5, value=c.dpi or "none")
+        dpi = sheet.cell(row=row_nr, column=5, value=c.dpi or "unknown")
         sheet.cell(row=row_nr, column=6, value=c.mode)
         fill = sheet.cell(row=row_nr, column=7,
                           value="not measured" if c.fill is None else round(c.fill, 2))

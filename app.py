@@ -440,15 +440,10 @@ class App(tk.Tk):
             if stats["failed"]:
                 warnings.append(f"{len(stats['failed'])} file(s) could not be converted. "
                                 "They are still in 2_Image_Downloads; see the messages.")
-            serious = sum(1 for c in checks if set(c.problems) - {"dpi"})
-            no_dpi = sum(1 for c in checks if "dpi" in c.problems)
-            if serious:
-                warnings.append(f"{serious} image(s) do not meet the Lyreco Asset Guidelines "
-                                "(size, product fill, name or format).")
-            if no_dpi:
-                warnings.append(f"{no_dpi} image(s) are not marked as 300 dpi.")
-            if serious or no_dpi:
-                warnings.append("Click 'Open report' and see the 'Guidelines' sheet.")
+            flagged = sum(1 for c in checks if c.problems)
+            if flagged:
+                warnings.append(f"{flagged} image(s) do not meet the Lyreco Asset Guidelines. "
+                                "Click 'Open report' and see the 'Guidelines' sheet.")
             if warnings:
                 return ("warn", "\n\n".join(warnings))
             return None
