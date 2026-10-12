@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+
+# Build output: the exe is rebuilt from source with build_exe.bat
+dist/
+build/

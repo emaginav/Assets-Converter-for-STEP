@@ -1,0 +1,55 @@
+@echo off
+REM ===========================================================================
+REM Builds Image_Converter_for_STEP.exe: one file, double-click, no Python
+REM needed on the machine that runs it.
+REM
+REM Run this on a Windows PC that already has Python set up. Needs internet
+REM only for this build step.
+REM ===========================================================================
+cd /d "%~dp0"
+
+REM The build environment and PyInstaller's work folder live OUTSIDE this
+REM folder, in the local profile. This folder is on OneDrive, and a virtual
+REM environment is thousands of files that OneDrive would sync for nothing.
+REM Only the finished exe lands here, in dist\.
+set BUILDROOT=%LOCALAPPDATA%\ImageConverterSTEP-build
+set VENV=%BUILDROOT%\.venv
+
+REM A virtual environment of its own, not the system Python: PyInstaller packs
+REM whatever it can find, so a pandas or numpy that happens to be installed on
+REM this PC would end up in the exe. Pillow 11.3+ reads AVIF by itself.
+echo Setting up the build environment (one-time, reused afterwards)...
+if not exist "%VENV%\Scripts\python.exe" py -m venv "%VENV%"
+"%VENV%\Scripts\python.exe" -m pip install --quiet --upgrade pip
+"%VENV%\Scripts\python.exe" -m pip install --quiet pyinstaller "pillow>=11.3" openpyxl
+if errorlevel 1 goto failed
+
+echo.
+echo Building Image_Converter_for_STEP.exe ...
+"%VENV%\Scripts\python.exe" -m PyInstaller --clean --noconfirm ^
+    --workpath "%BUILDROOT%\work" --distpath dist Image_Converter_for_STEP.spec
+if errorlevel 1 goto failed
+
+echo.
+echo Checking the build (converts one image of every format)...
+start "" /wait dist\Image_Converter_for_STEP.exe --self-test "%BUILDROOT%\self_test_result.txt"
+type "%BUILDROOT%\self_test_result.txt"
+echo.
+
+echo ============================================================
+echo Build complete!
+echo.
+echo Your app is at:  dist\Image_Converter_for_STEP.exe
+echo.
+echo That one file is all a colleague needs. Copy it anywhere: a desktop,
+echo a shared Teams folder, OneDrive. Each person's last-used folder is
+echo stored in their own Windows profile, not next to the exe.
+echo ============================================================
+pause
+exit /b 0
+
+:failed
+echo.
+echo BUILD FAILED - see the messages above.
+pause
+exit /b 1
