@@ -17,11 +17,12 @@ set VENV=%BUILDROOT%\.venv
 
 REM A virtual environment of its own, not the system Python: PyInstaller packs
 REM whatever it can find, so a pandas or numpy that happens to be installed on
-REM this PC would end up in the exe. Pillow 11.3+ reads AVIF by itself.
+REM this PC would end up in the exe. Pillow 11.3+ reads AVIF by itself;
+REM HEIC (iPhone photos) needs pillow-heif.
 echo Setting up the build environment (one-time, reused afterwards)...
 if not exist "%VENV%\Scripts\python.exe" py -m venv "%VENV%"
 "%VENV%\Scripts\python.exe" -m pip install --quiet --upgrade pip
-"%VENV%\Scripts\python.exe" -m pip install --quiet pyinstaller "pillow>=11.3" openpyxl
+"%VENV%\Scripts\python.exe" -m pip install --quiet pyinstaller "pillow>=11.3" pillow-heif openpyxl
 if errorlevel 1 goto failed
 
 echo.

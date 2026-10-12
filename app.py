@@ -26,7 +26,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 import folders as fl
-from image_convert import AVIF_SUPPORTED, IMAGE_EXTS, convert_images
+from image_convert import AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images
 from lyreco_theme import COLORS, resolve_fonts
 from sap_code_report import create_report, latest_report
 from version import APP_NAME, APP_VERSION
@@ -118,6 +118,8 @@ class App(tk.Tk):
 
         if not AVIF_SUPPORTED:
             self.log("WARNING: this machine cannot read .avif files; they will be reported as errors.")
+        if not HEIC_SUPPORTED:
+            self.log("WARNING: this machine cannot read .heic files; they will be reported as errors.")
 
     # ── look ──────────────────────────────────────────────────────────
 
@@ -210,7 +212,8 @@ class App(tk.Tk):
 
         # 2. convert
         row = self._card(body, "2", "Convert images",
-                         "Put the downloaded images in 2_Image_Downloads first. Everything is "
+                         "Put the downloaded images in 2_Image_Downloads first (.png, .webp, "
+                         ".avif, .tif, .gif, .bmp, .heic or .jpg). Everything is "
                          "converted to .jpg with a white background, and an Excel report shows "
                          "which images are missing per SAP code.")
         self._button(row, "Convert images", self.convert, primary=True)
@@ -501,18 +504,31 @@ def self_test(result_file):
     writes PASS/FAIL to `result_file`.
 
     Exists for the built exe: PyInstaller decides by itself which image
-    plugins to pack, and a missing AVIF decoder only shows up when someone
-    converts their first .avif. The exe has no console, hence the file.
+    plugins to pack, and a missing AVIF or HEIC decoder only shows up when
+    someone converts their first .avif or .heic. The exe has no console, hence
+    the file.
     """
     import tempfile
     from PIL import Image
+
+    # (extension, mode, colour): the png has transparency, the tif is CMYK as
+    # supplier TIFFs often are, the gif is a palette image like real GIFs.
+    samples = [
+        ("avif", "RGB", (200, 0, 0)),
+        ("webp", "RGB", (200, 0, 0)),
+        ("png", "RGBA", (0, 0, 0, 0)),
+        ("jpg", "RGB", (200, 0, 0)),
+        ("tif", "CMYK", (0, 255, 255, 0)),
+        ("gif", "P", 1),
+        ("bmp", "RGB", (200, 0, 0)),
+        ("heic", "RGB", (200, 0, 0)),
+    ]
 
     lines, ok = [], True
     with tempfile.TemporaryDirectory() as tmp:
         f = fl.Folders(Path(tmp) / "Self Test" / "Assets_downloads" / "Images")
         f.create_missing()
-        for ext in ("avif", "webp", "png", "jpg"):
-            mode, color = ("RGBA", (0, 0, 0, 0)) if ext == "png" else ("RGB", (200, 0, 0))
+        for ext, mode, color in samples:
             try:
                 Image.new(mode, (16, 16), color).save(f.downloads / f"1{ext}.{ext}")
             except Exception as e:
@@ -521,10 +537,11 @@ def self_test(result_file):
         stats = convert_images(f, log=lambda _: None)
         report = create_report(f, log=lambda _: None)
         zips = batch_zip_files(f, log=lambda _: None)
-        lines.append(f"avif support: {AVIF_SUPPORTED}")
+        lines.append(f"avif support: {AVIF_SUPPORTED}, heic support: {HEIC_SUPPORTED}")
         lines.append(f"failed: {stats['failed'] if stats else 'no stats'}")
         lines.append(f"report: {report is not None}, zips: {len(zips)}")
-        ok = ok and AVIF_SUPPORTED and stats and not stats["failed"] and report and len(zips) == 1
+        ok = (ok and AVIF_SUPPORTED and HEIC_SUPPORTED and stats and not stats["failed"]
+              and report and len(zips) == 1)
     lines.insert(0, "PASS" if ok else "FAIL")
     Path(result_file).write_text("\n".join(lines), encoding="utf-8")
     return 0 if ok else 1

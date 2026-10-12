@@ -1,6 +1,6 @@
 # Image Converter for STEP
 
-Version 1.1
+Version 1.2
 
 A small Windows program that prepares product images for upload to STEP. It
 does the same work as the three Python scripts in the `new-person` folder
@@ -24,7 +24,9 @@ laptop does not allow this, ask your IT department.
    shows how many images are waiting at each stage.
 2. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
    click **Convert images**. Everything becomes a .jpg with a white
-   background. The originals move to `4_Converted_Done` as a backup, and an
+   background. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
+   .heic/.heif and .jpg; of an animated GIF or a multi-page TIFF only the
+   first image is used. The originals move to `4_Converted_Done` as a backup, and an
    Excel report is made. Click **Open report** to see per SAP code which
    images are missing (in red).
 3. **Make zip files.** Click **Make zip files**. The images are bundled into
@@ -69,7 +71,7 @@ The rules are the same as in the scripts of the `new-person` template. A
 change to one belongs in the other too, or the two will drift apart.
 
 - **Run from source:** double-click `start_tool.bat`. This needs Python with
-  `pillow` and `openpyxl`.
+  `pillow`, `pillow-heif` and `openpyxl`.
 - **Build the exe:** double-click `build_exe.bat`. It sets up a clean build
   environment in `%LOCALAPPDATA%\ImageConverterSTEP-build` (outside OneDrive
   on purpose), builds `dist\Image_Converter_for_STEP.exe`, and then runs a
@@ -84,6 +86,9 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.2** (2026-10-12): also converts .tif/.tiff, .gif, .bmp and .heic/.heif.
+  CMYK images are converted through their own colour profile, 16-bit images
+  no longer turn white, and a colour profile is only kept when it is RGB.
 - **1.1** (2026-10-07): step 4 has a tick box per zip, so zips uploaded at
   different moments can be moved to DONE one by one. Larger tick boxes.
 - **1.0** (2026-10-07): first version. Convert, report, zip and move to DONE,

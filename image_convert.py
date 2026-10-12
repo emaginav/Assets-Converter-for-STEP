@@ -1,8 +1,14 @@
 """
-Converts all .avif, .png and .webp files from 2_Image_Downloads/ to .jpg with
-a white background (instead of transparency), at maximum quality and without
-changing the resolution. Existing .jpg files are simply copied along. The
-result goes into 1_Converted_images/.
+Converts all .avif, .png, .webp, .tif/.tiff, .gif, .bmp and .heic/.heif files
+from 2_Image_Downloads/ to .jpg with a white background (instead of
+transparency), at maximum quality and without changing the resolution.
+Existing .jpg files are simply copied along. The result goes into
+1_Converted_images/.
+
+CMYK images (common in supplier TIFFs) are converted to RGB through their own
+colour profile, so the colours stay right. 16-bit images are brought down to
+8 bit, which is all a JPEG can hold. Of an animated GIF or a multi-page TIFF
+only the first image is used.
 
 Ported from convert_to_jpg.py in the new-person template. The rules are the
 same; the difference is that paths come in as a Folders object and messages go
@@ -26,12 +32,13 @@ and "13225447.avif"), only the .jpg version is used; the other version(s) are
 skipped and logged as duplicates.
 """
 
+import io
 import shutil
 import time
 import zipfile
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 
 try:
     # Registers AVIF support with older Pillow versions (pip install
@@ -41,19 +48,33 @@ try:
 except ImportError:
     pass
 
+try:
+    # HEIC/HEIF (iPhone photos) is not built into Pillow; it needs
+    # pip install pillow-heif, which the built exe includes.
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+
 AVIF_SUPPORTED = ".avif" in Image.registered_extensions()
+HEIC_SUPPORTED = ".heic" in Image.registered_extensions()
 
 JPEG_QUALITY = 100
 
-SUPPORTED_CONVERT_EXTS = {".avif", ".png", ".webp"}
+SUPPORTED_CONVERT_EXTS = {".avif", ".png", ".webp", ".tif", ".tiff", ".gif",
+                          ".bmp", ".heic", ".heif"}
 COPY_EXTS = {".jpg", ".jpeg"}
 IMAGE_EXTS = SUPPORTED_CONVERT_EXTS | COPY_EXTS
 
 # If several source files exist for the same file name (e.g. both
 # "13225447.jpg" and "13225447.avif"), this order determines which single
 # version is used: an existing .jpg always takes priority (it is copied, not
-# recompressed), followed by .png, .webp and .avif.
-EXTENSION_PRIORITY = [".jpg", ".jpeg", ".png", ".webp", ".avif"]
+# recompressed), followed by the lossless formats, then the lossy ones, and
+# last the formats that are rarely a good product image (GIF, BMP).
+EXTENSION_PRIORITY = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp",
+                      ".heic", ".heif", ".avif", ".gif", ".bmp"]
+
+_SRGB_PROFILE = ImageCms.createProfile("sRGB")
 
 
 def make_backup(folders, log):
@@ -71,11 +92,47 @@ def make_backup(folders, log):
 
 
 def has_transparency(img):
-    if img.mode in ("RGBA", "LA"):
+    if img.mode in ("RGBA", "LA", "PA", "RGBa", "La"):
         return True
-    if img.mode == "P" and "transparency" in img.info:
+    if img.mode in ("P", "L", "RGB") and "transparency" in img.info:
         return True
     return False
+
+
+def to_8bit(img):
+    """16-bit and 32-bit greyscale (mode I;16, I or F, from TIFF or PNG) to
+    8-bit greyscale. A plain convert("RGB") clips those values and turns most
+    of the image white."""
+    if img.mode.startswith("I;16") or img.mode == "I":
+        return img.convert("I").point(lambda v: v * (1 / 256)).convert("L")
+    if img.mode == "F":
+        return img.point(lambda v: v * 255).convert("L")
+    return img
+
+
+def cmyk_to_rgb(img, icc_profile):
+    """CMYK to RGB through the image's own profile when it has one. Returns
+    the RGB image; the result is sRGB, so the CMYK profile must not be saved
+    with it (a CMYK profile on an RGB JPEG gives wrong colours)."""
+    if icc_profile:
+        try:
+            source = ImageCms.ImageCmsProfile(io.BytesIO(icc_profile))
+            return ImageCms.profileToProfile(
+                img, source, _SRGB_PROFILE, outputMode="RGB",
+                renderingIntent=ImageCms.Intent.PERCEPTUAL)
+        except Exception:
+            pass  # a broken profile: the plain conversion below is close enough
+    return img.convert("RGB")
+
+
+def is_rgb_profile(icc_profile):
+    """True if the colour profile describes RGB. A greyscale or CMYK profile
+    on an RGB JPEG gives wrong colours, or a file some programs refuse."""
+    try:
+        profile = ImageCms.ImageCmsProfile(io.BytesIO(icc_profile))
+        return profile.profile.xcolor_space.strip() == "RGB"
+    except Exception:
+        return False
 
 
 def convert_to_white_jpg(src_path, dst_path):
@@ -85,7 +142,12 @@ def convert_to_white_jpg(src_path, dst_path):
         icc_profile = img.info.get("icc_profile")
         dpi = img.info.get("dpi")
 
-        if has_transparency(img):
+        img = to_8bit(img)
+
+        if img.mode == "CMYK":
+            rgb_img = cmyk_to_rgb(img, icc_profile)
+            icc_profile = None
+        elif has_transparency(img):
             img = img.convert("RGBA")
             background = Image.new("RGB", img.size, (255, 255, 255))
             background.paste(img, mask=img.split()[-1])
@@ -98,7 +160,7 @@ def convert_to_white_jpg(src_path, dst_path):
             "subsampling": 0,
             "optimize": True,
         }
-        if icc_profile:
+        if icc_profile and is_rgb_profile(icc_profile):
             save_kwargs["icc_profile"] = icc_profile
         if dpi:
             save_kwargs["dpi"] = dpi
@@ -148,9 +210,7 @@ def convert_images(folders, keep_originals=False, log=print):
         folders.converted_done.mkdir(exist_ok=True)
 
     stats = {
-        "converted_avif": 0,
-        "converted_webp": 0,
-        "converted_png": 0,
+        "converted": {},        # per source extension, e.g. {".png": 12}
         "copied_jpg": 0,
         "overwritten": 0,
         "skipped_duplicate": 0,
@@ -170,6 +230,8 @@ def convert_images(folders, keep_originals=False, log=print):
 
     if not AVIF_SUPPORTED and any(p.suffix.lower() == ".avif" for p in all_source_files):
         log("WARNING: no AVIF support on this machine; .avif files will fail.")
+    if not HEIC_SUPPORTED and any(p.suffix.lower() in (".heic", ".heif") for p in all_source_files):
+        log("WARNING: no HEIC support on this machine; .heic files will fail.")
 
     log(f"{len(all_source_files)} source files found in {folders.downloads.name}")
 
@@ -206,15 +268,9 @@ def convert_images(folders, keep_originals=False, log=print):
             if ext in COPY_EXTS:
                 shutil.copy2(src_path, dst_path)
                 stats["copied_jpg"] += 1
-            elif ext == ".webp":
+            else:
                 convert_to_white_jpg(src_path, dst_path)
-                stats["converted_webp"] += 1
-            elif ext == ".png":
-                convert_to_white_jpg(src_path, dst_path)
-                stats["converted_png"] += 1
-            elif ext == ".avif":
-                convert_to_white_jpg(src_path, dst_path)
-                stats["converted_avif"] += 1
+                stats["converted"][ext] = stats["converted"].get(ext, 0) + 1
 
             if replaces_existing:
                 stats["overwritten"] += 1
@@ -242,9 +298,11 @@ def convert_images(folders, keep_originals=False, log=print):
 
     log("")
     log("Summary of this run:")
-    log(f"  .avif -> .jpg converted : {stats['converted_avif']}")
-    log(f"  .webp -> .jpg converted : {stats['converted_webp']}")
-    log(f"  .png  -> .jpg converted : {stats['converted_png']}")
+    # Only the formats that occurred, in a fixed order; a round of .png and
+    # .webp does not need eight lines of zeros.
+    for ext in EXTENSION_PRIORITY:
+        if ext in stats["converted"]:
+            log(f"  {ext:<5} -> .jpg converted : {stats['converted'][ext]}")
     log(f"  .jpg  copied            : {stats['copied_jpg']}")
     log(f"  replaced (new version)  : {stats['overwritten']}")
     log(f"  skipped (duplicate)     : {stats['skipped_duplicate']}")
