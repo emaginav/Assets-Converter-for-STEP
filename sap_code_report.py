@@ -18,8 +18,8 @@ The report contains six sheets:
   Overview   - summary of this round, the cumulative total from 5_Uploaded/,
                how many SAP codes are missing a main image or have a gap
                in the series, and how many images break the asset guidelines.
-  Warnings   - every warning of this round, one row per problem: missing
-               images per SAP code and asset guideline problems per file.
+  Warnings   - every warning of this round: one row per file with a problem,
+               one column per kind of check, plus missing images per SAP code.
   Matrix     - one row per SAP code, one column per variant (main image, _d1,
                _d2, ...) with an X where the image exists. This shows at a
                glance which detail image is missing.
@@ -290,11 +290,14 @@ def sheet_files(wb, files):
     set_widths(sheet, [30, 16, 14])
 
 
-# Short names for the Check column of the Warnings sheet, so it can be
-# filtered per kind of problem.
-CHECK_NAMES = {
-    "format": "Format", "small": "Size", "large": "Size", "fill": "Product fill",
-    "name": "Naming", "dpi": "DPI", "eye": "Check by eye",
+# The Warnings sheet's columns after SAP code and File name: one per kind of
+# check, so each file is one row and a column can be filtered on its own.
+# Too small and too large share the Size column; they cannot both happen.
+WARNING_COLUMNS = ["Size", "Product fill", "DPI", "Format", "Naming", "Check by eye",
+                   "Missing images"]
+CHECK_COLUMN = {
+    "small": "Size", "large": "Size", "fill": "Product fill", "dpi": "DPI",
+    "format": "Format", "name": "Naming", "eye": "Check by eye",
 }
 
 
@@ -304,37 +307,45 @@ def sap_code_of(stem):
 
 
 def sheet_warnings(wb, per_sap_code, checks):
-    """Every warning of this round on one sheet, one row per problem: the
-    missing images per SAP code, and each asset guideline problem per file.
-    This is the to-do list; the other sheets hold the full picture."""
+    """Every warning of this round on one sheet: one row per file with a
+    problem, one column per kind of check. Missing images belong to a SAP
+    code rather than a file, so they get a row of their own without a file
+    name. This is the to-do list; the other sheets hold the full picture."""
     sheet = wb.create_sheet("Warnings", 1)
-    set_header(sheet, ["SAP code", "File name", "Check", "Problem"])
+    set_header(sheet, ["SAP code", "File name"] + WARNING_COLUMNS)
 
-    rows = []
+    rows = []   # (sap_code, file name, {column: message})
     for sap_code, variants in per_sap_code.items():
+        missing = []
         if MAIN_IMAGE not in variants:
-            rows.append((sap_code, "", "Missing images", "no main image"))
+            missing.append("no main image")
         highest = max((int(x[2:]) for x in variants if x != MAIN_IMAGE), default=0)
-        missing = missing_details(variants, highest)
+        gaps = missing_details(variants, highest)
+        if gaps:
+            missing.append("missing: " + ", ".join(f"_d{n}" for n in gaps))
         if missing:
-            rows.append((sap_code, "", "Missing images",
-                         "missing: " + ", ".join(f"_d{n}" for n in missing)))
+            rows.append((sap_code, "", {"Missing images": "; ".join(missing)}))
     for c in checks:
-        stem = c.name.rsplit(".", 1)[0]
-        for kind, message in c.problems.items():
-            rows.append((sap_code_of(stem), c.name, CHECK_NAMES[kind], message))
+        if c.problems:
+            stem = c.name.rsplit(".", 1)[0]
+            rows.append((sap_code_of(stem), c.name,
+                         {CHECK_COLUMN[kind]: message for kind, message in c.problems.items()}))
 
     if not rows:
         sheet.cell(row=2, column=1, value="No warnings: everything complies.")
-    for row_nr, row in enumerate(sorted(rows, key=lambda r: (sort_key(r[0]), r[1], r[2])),
-                                 start=2):
-        sheet.cell(row=row_nr, column=1, value=row[0]).number_format = "@"
-        sheet.cell(row=row_nr, column=2, value=row[1])
-        sheet.cell(row=row_nr, column=3, value=row[2])
-        sheet.cell(row=row_nr, column=4, value=row[3]).font = ERROR_FONT
+    for row_nr, (sap_code, name, problems) in enumerate(
+            sorted(rows, key=lambda r: (sort_key(r[0]), r[1])), start=2):
+        sheet.cell(row=row_nr, column=1, value=sap_code).number_format = "@"
+        sheet.cell(row=row_nr, column=2, value=name)
+        for column_nr, column in enumerate(WARNING_COLUMNS, start=3):
+            if column in problems:
+                sheet.cell(row=row_nr, column=column_nr,
+                           value=problems[column]).font = ERROR_FONT
 
-    sheet.auto_filter.ref = f"A1:D{sheet.max_row}"
-    set_widths(sheet, [14, 24, 16, 60])
+    sheet.freeze_panes = "C2"   # SAP code and file name stay in view
+    last_column = get_column_letter(len(WARNING_COLUMNS) + 2)
+    sheet.auto_filter.ref = f"A1:{last_column}{sheet.max_row}"
+    set_widths(sheet, [14, 22, 20, 28, 20, 26, 30, 40, 26])
 
 
 def sheet_guidelines(wb, checks):
