@@ -36,7 +36,9 @@ laptop does not allow this, ask your IT department.
    `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
    the messages, in a warning at the end, and per image in the report's
    **Guidelines** sheet. On a background that is not white the product size
-   cannot be measured, so those images say "check by eye".
+   cannot be measured, so those images say "check by eye". The guide's CMYK
+   rule is not checked: converting to JPG always gives RGB, which is what
+   the webshop uses.
 3. **Make zip files.** Click **Make zip files**. The images are bundled into
    zip files of at most 400, in `3_ZIP_uploads_STEP`, and moved to the
    `5_Uploaded` archive. Click **Open zip folder** and upload the zips to STEP.

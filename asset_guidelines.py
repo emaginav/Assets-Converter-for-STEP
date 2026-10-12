@@ -20,9 +20,10 @@ On a background that is not white (a photo on a desk, a grey studio) the
 product cannot be told apart from it; those images are listed as "check by
 eye" instead of being guessed at.
 
-The Assets Guide also asks for CMYK, but the PDX training does not, the
-same guide asks RGB for spinsets, and this tool produces RGB for the
-webshop. The colour mode is shown in the report, not counted as a problem.
+The Assets Guide also asks for CMYK. That rule is not applied, by decision:
+converting to JPG means RGB (the webshop shows RGB, the PDX training does
+not ask for CMYK, and the same guide asks RGB for spinsets). The colour mode
+is shown in the report for information, not counted as a problem.
 """
 
 import re
