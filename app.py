@@ -25,6 +25,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
+import asset_guidelines as ag
 import folders as fl
 from image_convert import AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images
 from lyreco_theme import COLORS, resolve_fonts
@@ -214,8 +215,9 @@ class App(tk.Tk):
         row = self._card(body, "2", "Convert images",
                          "Put the downloaded images in 2_Image_Downloads first (.png, .webp, "
                          ".avif, .tif, .gif, .bmp, .heic or .jpg). Everything is "
-                         "converted to .jpg with a white background, and an Excel report shows "
-                         "which images are missing per SAP code.")
+                         "converted to .jpg with a white background, then checked against the "
+                         "Lyreco Asset Guidelines. An Excel report shows "
+                         "which images are missing per SAP code and which break the guidelines.")
         self._button(row, "Convert images", self.convert, primary=True)
         self._button(row, "Open report", self.open_report)
         ttk.Checkbutton(row, text="Keep originals in 2_Image_Downloads",
@@ -429,11 +431,26 @@ class App(tk.Tk):
             if stats is None:
                 return ("info", "There are no images in 2_Image_Downloads.\n\n"
                                 "Put the downloaded images there and try again.")
+            checks = ag.check_folder(folders.converted)
+            ag.log_summary(checks, self.log)
             self.log("")
-            create_report(folders, log=self.log)
+            create_report(folders, log=self.log, checks=checks)
+
+            warnings = []
             if stats["failed"]:
-                return ("warn", f"{len(stats['failed'])} file(s) could not be converted. "
+                warnings.append(f"{len(stats['failed'])} file(s) could not be converted. "
                                 "They are still in 2_Image_Downloads; see the messages.")
+            serious = sum(1 for c in checks if set(c.problems) - {"dpi"})
+            no_dpi = sum(1 for c in checks if "dpi" in c.problems)
+            if serious:
+                warnings.append(f"{serious} image(s) do not meet the Lyreco Asset Guidelines "
+                                "(size, product fill, name or format).")
+            if no_dpi:
+                warnings.append(f"{no_dpi} image(s) are not marked as 300 dpi.")
+            if serious or no_dpi:
+                warnings.append("Click 'Open report' and see the 'Guidelines' sheet.")
+            if warnings:
+                return ("warn", "\n\n".join(warnings))
             return None
 
         self._run("Convert images", work)

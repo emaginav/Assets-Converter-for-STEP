@@ -1,6 +1,6 @@
 # Image Converter for STEP
 
-Version 1.2
+Version 1.3
 
 A small Windows program that prepares product images for upload to STEP. It
 does the same work as the three Python scripts in the `new-person` folder
@@ -29,6 +29,14 @@ laptop does not allow this, ask your IT department.
    first image is used. The originals move to `4_Converted_Done` as a backup, and an
    Excel report is made. Click **Open report** to see per SAP code which
    images are missing (in red).
+
+   Every converted image is also checked against the Lyreco Asset
+   Guidelines: 1500 to 3000 px on the longest side, 300 dpi, the product
+   filling at least 90% of the picture, a real JPEG, and a name like
+   `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
+   the messages, in a warning at the end, and per image in the report's
+   **Guidelines** sheet. On a background that is not white the product size
+   cannot be measured, so those images say "check by eye".
 3. **Make zip files.** Click **Make zip files**. The images are bundled into
    zip files of at most 400, in `3_ZIP_uploads_STEP`, and moved to the
    `5_Uploaded` archive. Click **Open zip folder** and upload the zips to STEP.
@@ -62,6 +70,7 @@ laptop does not allow this, ask your IT department.
 | `app.py` | The window. Runs the work in a background thread. |
 | `image_convert.py` | Conversion rules, ported from `convert_to_jpg.py`. |
 | `sap_code_report.py` | The Excel report, ported from the template's `sap_code_report.py`. |
+| `asset_guidelines.py` | The check against the Lyreco Asset Guidelines; only reports. |
 | `zip_batches.py` | Zipping and moving to DONE, ported from `ZIP_file_400.py`. |
 | `folders.py` | The folder layout, and finding it from whatever folder was picked. |
 | `lyreco_theme.py` | Lyreco colours and fonts, from STEP Content Studio. |
@@ -86,6 +95,9 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.3** (2026-10-12): checks every converted image against the Lyreco
+  Asset Guidelines (size, dpi, product fill, real JPEG, naming) and reports
+  the problems in the messages, a warning and a new Guidelines sheet.
 - **1.2** (2026-10-12): also converts .tif/.tiff, .gif, .bmp and .heic/.heif.
   CMYK images are converted through their own colour profile, 16-bit images
   no longer turn white, and a colour profile is only kept when it is RGB.

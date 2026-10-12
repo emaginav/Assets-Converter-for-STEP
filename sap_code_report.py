@@ -13,14 +13,17 @@ has not been zipped yet; zipping then moves the files to 5_Uploaded/.
 The Overview sheet also shows how much was already uploaded in earlier
 rounds, so you have both figures side by side.
 
-The report contains four sheets:
+The report contains five sheets:
 
   Overview   - summary of this round, the cumulative total from 5_Uploaded/,
-               and how many SAP codes are missing a main image or have a gap
-               in the series.
+               how many SAP codes are missing a main image or have a gap
+               in the series, and how many images break the asset guidelines.
   Matrix     - one row per SAP code, one column per variant (main image, _d1,
                _d2, ...) with an X where the image exists. This shows at a
                glance which detail image is missing.
+  Guidelines - per image: size, dpi, colour mode, how much of the picture the
+               product fills, and what breaks the Lyreco Asset Guidelines
+               (see asset_guidelines.py).
   SAP codes  - the plain list of unique SAP codes, without .jpg and without
                the _d suffix, ready to copy and compare after uploading.
   Files      - all file names with their SAP code and variant.
@@ -35,6 +38,8 @@ from collections import defaultdict
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+import asset_guidelines as ag
 
 # "13225447_d2" -> SAP code 13225447, number 2. Case sensitivity is turned off
 # so _D2 is recognized as well.
@@ -122,7 +127,17 @@ def cumulative_rows(uploaded_dir):
     ]
 
 
-def sheet_overview(wb, directory, uploaded_dir, files, per_sap_code, max_detail):
+def guideline_rows(checks):
+    """Overview rows for the asset guideline check: one per kind of problem."""
+    counts = ag.count_by_kind(checks)
+    flagged = sum(1 for c in checks if c.problems)
+    return [("", ""), ("ASSET GUIDELINES", ""),
+            ("Images with at least one problem", flagged)] + [
+        (f"Images {label}", counts[kind]) for kind, label in ag.KINDS.items()
+    ]
+
+
+def sheet_overview(wb, directory, uploaded_dir, files, per_sap_code, max_detail, checks):
     sheet = wb.active
     sheet.title = "Overview"
 
@@ -159,7 +174,7 @@ def sheet_overview(wb, directory, uploaded_dir, files, per_sap_code, max_detail)
         ("SAP codes without main image", len(without_main_image)),
         ("SAP codes without detail images", len(without_details)),
         ("SAP codes with a gap in the series", len(with_gaps)),
-    ]
+    ] + guideline_rows(checks)
 
     for row_nr, (label, value) in enumerate(rows, start=1):
         label_cell = sheet.cell(row=row_nr, column=1, value=label)
@@ -175,6 +190,8 @@ def sheet_overview(wb, directory, uploaded_dir, files, per_sap_code, max_detail)
         if isinstance(value, int) and value and label.startswith("SAP codes without main image"):
             cell.font = ERROR_FONT
         if isinstance(value, int) and value and label.startswith("SAP codes with a gap"):
+            cell.font = ERROR_FONT
+        if isinstance(value, int) and value and label.startswith("Images "):
             cell.font = ERROR_FONT
 
     row = len(rows) + 2
@@ -271,9 +288,47 @@ def sheet_files(wb, files):
     set_widths(sheet, [30, 16, 14])
 
 
-def create_report(folders, log=print):
+def sheet_guidelines(wb, checks):
+    """One row per image with its measurements; problems in red. Sorted with
+    the problem images first, since those are what people open it for."""
+    sheet = wb.create_sheet("Guidelines")
+    set_header(sheet, ["File name", "Width", "Height", "Longest side", "DPI",
+                       "Colour mode", "Product fill", "Problems"])
+
+    ordered = sorted(checks, key=lambda c: (not (set(c.problems) - {"dpi"}),
+                                            not c.problems, c.name))
+    for row_nr, c in enumerate(ordered, start=2):
+        sheet.cell(row=row_nr, column=1, value=c.name)
+        sheet.cell(row=row_nr, column=2, value=c.width)
+        sheet.cell(row=row_nr, column=3, value=c.height)
+        longest = sheet.cell(row=row_nr, column=4, value=c.longest)
+        dpi = sheet.cell(row=row_nr, column=5, value=c.dpi or "none")
+        sheet.cell(row=row_nr, column=6, value=c.mode)
+        fill = sheet.cell(row=row_nr, column=7,
+                          value="not measured" if c.fill is None else round(c.fill, 2))
+        if c.fill is not None:
+            fill.number_format = "0%"
+        if c.problems:
+            sheet.cell(row=row_nr, column=8,
+                       value="; ".join(c.problems.values())).font = ERROR_FONT
+        if "small" in c.problems or "large" in c.problems:
+            longest.font = ERROR_FONT
+        if "dpi" in c.problems:
+            dpi.font = ERROR_FONT
+        if "fill" in c.problems:
+            fill.font = ERROR_FONT
+
+    sheet.auto_filter.ref = f"A1:H{sheet.max_row}"
+    set_widths(sheet, [30, 8, 8, 13, 8, 13, 13, 70])
+
+
+def create_report(folders, log=print, checks=None):
     """Writes the report next to the numbered folders. Returns its path, or
-    None when there is nothing to report on."""
+    None when there is nothing to report on.
+
+    `checks` are the asset guideline results for the same folder; the app
+    passes them in because it also uses them for its warning. Without them
+    the check runs here."""
     directory = folders.converted
     if not directory.is_dir():
         log(f"Report skipped: folder not found: {directory.name}")
@@ -290,9 +345,13 @@ def create_report(folders, log=print):
         default=0,
     )
 
+    if checks is None:
+        checks = ag.check_folder(directory)
+
     wb = Workbook()
-    sheet_overview(wb, directory, folders.uploaded, files, per_sap_code, max_detail)
+    sheet_overview(wb, directory, folders.uploaded, files, per_sap_code, max_detail, checks)
     sheet_matrix(wb, per_sap_code, max_detail)
+    sheet_guidelines(wb, checks)
     sheet_sap_codes(wb, per_sap_code)
     sheet_files(wb, files)
 
