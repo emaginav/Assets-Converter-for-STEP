@@ -35,8 +35,9 @@ laptop does not allow this, ask your IT department.
    Guidelines: 1500 to 3000 px on the longest side, 300 dpi, the product
    filling at least 90% of the picture, a real JPEG, and a name like
    `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
-   the messages, in a warning at the end, and per image in the report's
-   **Guidelines** sheet. On a background that is not white the product size
+   the messages and in a warning at the end. The report's **Warnings** sheet
+   lists every problem of the round, one row per problem (missing images
+   too), and the **Guidelines** sheet has the measurements of every image. On a background that is not white the product size
    cannot be measured, so those images say "check by eye". dpi is judged
    only when the file contains one; otherwise the report says "unknown". The
    tool never writes 300 dpi into a file, since that number does not change

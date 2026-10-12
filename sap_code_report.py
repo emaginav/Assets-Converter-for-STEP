@@ -13,11 +13,13 @@ has not been zipped yet; zipping then moves the files to 5_Uploaded/.
 The Overview sheet also shows how much was already uploaded in earlier
 rounds, so you have both figures side by side.
 
-The report contains five sheets:
+The report contains six sheets:
 
   Overview   - summary of this round, the cumulative total from 5_Uploaded/,
                how many SAP codes are missing a main image or have a gap
                in the series, and how many images break the asset guidelines.
+  Warnings   - every warning of this round, one row per problem: missing
+               images per SAP code and asset guideline problems per file.
   Matrix     - one row per SAP code, one column per variant (main image, _d1,
                _d2, ...) with an X where the image exists. This shows at a
                glance which detail image is missing.
@@ -288,6 +290,53 @@ def sheet_files(wb, files):
     set_widths(sheet, [30, 16, 14])
 
 
+# Short names for the Check column of the Warnings sheet, so it can be
+# filtered per kind of problem.
+CHECK_NAMES = {
+    "format": "Format", "small": "Size", "large": "Size", "fill": "Product fill",
+    "name": "Naming", "dpi": "DPI", "eye": "Check by eye",
+}
+
+
+def sap_code_of(stem):
+    match = DETAIL_PATTERN.match(stem)
+    return match.group("sap_code") if match else stem
+
+
+def sheet_warnings(wb, per_sap_code, checks):
+    """Every warning of this round on one sheet, one row per problem: the
+    missing images per SAP code, and each asset guideline problem per file.
+    This is the to-do list; the other sheets hold the full picture."""
+    sheet = wb.create_sheet("Warnings", 1)
+    set_header(sheet, ["SAP code", "File name", "Check", "Problem"])
+
+    rows = []
+    for sap_code, variants in per_sap_code.items():
+        if MAIN_IMAGE not in variants:
+            rows.append((sap_code, "", "Missing images", "no main image"))
+        highest = max((int(x[2:]) for x in variants if x != MAIN_IMAGE), default=0)
+        missing = missing_details(variants, highest)
+        if missing:
+            rows.append((sap_code, "", "Missing images",
+                         "missing: " + ", ".join(f"_d{n}" for n in missing)))
+    for c in checks:
+        stem = c.name.rsplit(".", 1)[0]
+        for kind, message in c.problems.items():
+            rows.append((sap_code_of(stem), c.name, CHECK_NAMES[kind], message))
+
+    if not rows:
+        sheet.cell(row=2, column=1, value="No warnings: everything complies.")
+    for row_nr, row in enumerate(sorted(rows, key=lambda r: (sort_key(r[0]), r[1], r[2])),
+                                 start=2):
+        sheet.cell(row=row_nr, column=1, value=row[0]).number_format = "@"
+        sheet.cell(row=row_nr, column=2, value=row[1])
+        sheet.cell(row=row_nr, column=3, value=row[2])
+        sheet.cell(row=row_nr, column=4, value=row[3]).font = ERROR_FONT
+
+    sheet.auto_filter.ref = f"A1:D{sheet.max_row}"
+    set_widths(sheet, [14, 24, 16, 60])
+
+
 def sheet_guidelines(wb, checks):
     """One row per image with its measurements; problems in red. Sorted with
     the problem images first, since those are what people open it for."""
@@ -351,6 +400,7 @@ def create_report(folders, log=print, checks=None):
     sheet_overview(wb, directory, folders.uploaded, files, per_sap_code, max_detail, checks)
     sheet_matrix(wb, per_sap_code, max_detail)
     sheet_guidelines(wb, checks)
+    sheet_warnings(wb, per_sap_code, checks)
     sheet_sap_codes(wb, per_sap_code)
     sheet_files(wb, files)
 
