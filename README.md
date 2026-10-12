@@ -11,7 +11,8 @@ buttons instead of a terminal. No Python is needed on the computer that runs it.
 
 ### Start
 
-Double-click `Image_Converter_for_STEP.exe`. The first time, Windows may show
+Double-click `Image_Converter_for_STEP_v1.3.exe` (the number is the
+version; use the highest one you have). The first time, Windows may show
 a blue "Windows protected your PC" screen, because the program is not signed
 by a software publisher. Click **More info**, then **Run anyway**. If your
 laptop does not allow this, ask your IT department.
@@ -88,9 +89,10 @@ change to one belongs in the other too, or the two will drift apart.
   `pillow`, `pillow-heif` and `openpyxl`.
 - **Build the exe:** double-click `build_exe.bat`. It sets up a clean build
   environment in `%LOCALAPPDATA%\ImageConverterSTEP-build` (outside OneDrive
-  on purpose), builds `dist\Image_Converter_for_STEP.exe`, and then runs a
-  self-test that converts one image of every format. The build is good when
-  the self-test says **PASS**.
+  on purpose), builds `dist\Image_Converter_for_STEP_v<version>.exe` (the
+  version from `version.py`), and then runs a self-test that converts one
+  image of every format. The build is good when the self-test says **PASS**.
+  Earlier versions in `dist\` stay as they are.
 - **Release a change:** raise `APP_VERSION` in `version.py`, add a line to the
   history below, rebuild, and share the new exe.
 

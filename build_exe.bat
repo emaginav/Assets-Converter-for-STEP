@@ -1,7 +1,9 @@
 @echo off
 REM ===========================================================================
-REM Builds Image_Converter_for_STEP.exe: one file, double-click, no Python
-REM needed on the machine that runs it.
+REM Builds Image_Converter_for_STEP_v<version>.exe: one file, double-click, no
+REM Python needed on the machine that runs it. The version comes from
+REM version.py, so every version gets its own exe and an older one in dist\
+REM is never overwritten. Building the same version again does replace it.
 REM
 REM Run this on a Windows PC that already has Python set up. Needs internet
 REM only for this build step.
@@ -25,22 +27,28 @@ if not exist "%VENV%\Scripts\python.exe" py -m venv "%VENV%"
 "%VENV%\Scripts\python.exe" -m pip install --quiet pyinstaller "pillow>=11.3" pillow-heif openpyxl
 if errorlevel 1 goto failed
 
+REM The same name the spec gives the exe. "call" in front, because for /f
+REM cannot run a command that starts with a quoted path.
+for /f "delims=" %%v in ('call "%VENV%\Scripts\python.exe" -c "from version import APP_VERSION; print(APP_VERSION)"') do set APP_VERSION=%%v
+if "%APP_VERSION%"=="" goto failed
+set EXE=dist\Image_Converter_for_STEP_v%APP_VERSION%.exe
+
 echo.
-echo Building Image_Converter_for_STEP.exe ...
+echo Building %EXE% ...
 "%VENV%\Scripts\python.exe" -m PyInstaller --clean --noconfirm ^
     --workpath "%BUILDROOT%\work" --distpath dist Image_Converter_for_STEP.spec
 if errorlevel 1 goto failed
 
 echo.
 echo Checking the build (converts one image of every format)...
-start "" /wait dist\Image_Converter_for_STEP.exe --self-test "%BUILDROOT%\self_test_result.txt"
+start "" /wait %EXE% --self-test "%BUILDROOT%\self_test_result.txt"
 type "%BUILDROOT%\self_test_result.txt"
 echo.
 
 echo ============================================================
 echo Build complete!
 echo.
-echo Your app is at:  dist\Image_Converter_for_STEP.exe
+echo Your app is at:  %EXE%
 echo.
 echo That one file is all a colleague needs. Copy it anywhere: a desktop,
 echo a shared Teams folder, OneDrive. Each person's last-used folder is
