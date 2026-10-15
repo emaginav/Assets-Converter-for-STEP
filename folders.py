@@ -6,7 +6,7 @@ NextGen Datacleaning/Studenten):
 
     <First name Last name>/Assets_downloads/Images/
         0_Supplier_Downloads/    supplier files + Rename_list.xlsx
-            DONE/                supplier files already renamed
+            DONE/                supplier files already renamed (made when needed)
         2_Image_Downloads/       downloaded images go here, with SAP names
         1_Converted_images/      converted .jpg files, current round
         3_ZIP_uploads_STEP/      zip files ready for STEP
@@ -45,7 +45,9 @@ class Folders:
         self.uploaded = self.images / UPLOADED
 
     def all(self):
-        return [self.supplier, self.supplier_done, self.downloads, self.converted, self.zips, self.zips_done,
+        # supplier_done is left out: it is made on the first move into it, so
+        # nobody looks at an empty folder wondering what it is for.
+        return [self.supplier, self.downloads, self.converted, self.zips, self.zips_done,
                 self.converted_done, self.uploaded]
 
     def missing(self):

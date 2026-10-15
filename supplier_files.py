@@ -34,6 +34,7 @@ succeeded move to 0_Supplier_Downloads/DONE/ afterwards.
 import re
 import shutil
 import socket
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -331,7 +332,10 @@ def prepare(folders, log=print):
     downloaded = {}              # url -> (temp file, error, used original)
     placed = {}                  # lower-case stem -> source that placed it this round
     rows_per_local = {}          # local file -> list of kinds of its rows
-    temp_dir = folders.supplier / "_downloading"
+    # In the local temp folder, not next to the list: the person folder is
+    # usually synced to Teams, where half downloads would be uploaded too and
+    # the folder comes back read-only, so it could not be removed afterwards.
+    temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_"))
 
     def record(number, kind, text, local=None):
         results[number] = (kind, text)
@@ -381,7 +385,6 @@ def prepare(folders, log=print):
             from_original = False
             if is_url(source):
                 if source not in downloaded:
-                    temp_dir.mkdir(exist_ok=True)
                     temp = temp_dir / f"download_{len(downloaded) + 1}"
                     error, from_original = fetch(source, temp)
                     downloaded[source] = (None if error else temp, error, from_original)
@@ -431,10 +434,10 @@ def prepare(folders, log=print):
 
     # A supplier file is done when every row that uses it placed an image or
     # was a repeat. One failed row keeps it here, to fix and run again.
-    folders.supplier_done.mkdir(parents=True, exist_ok=True)
     for local, kinds in rows_per_local.items():
         if all(k == "ok" for k in kinds) and local.exists():
             try:
+                folders.supplier_done.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(local), str(unique_target(folders.supplier_done, local.name)))
                 stats["moved"] += 1
             except Exception as e:
