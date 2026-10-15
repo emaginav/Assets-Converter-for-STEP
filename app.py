@@ -3,9 +3,11 @@ Image Converter for STEP: a small window around the image workflow, for
 people who should not need a terminal or Python.
 
 Pick your folder, then click through the steps:
-  1. Convert images      (image_convert + sap_code_report)
-  2. Make zip files      (zip_batches)
-  3. After uploading     (move the zips to DONE)
+  1. Choose your folder
+  2. Download & rename   (supplier_files)
+  3. Convert images      (image_convert + sap_code_report)
+  4. Make zip files      (zip_batches)
+  5. After uploading     (move the zips to DONE)
 
 The work itself runs in a background thread, so the window stays responsive
 and messages appear as they happen. Every message goes through a queue that
@@ -27,6 +29,7 @@ from tkinter.scrolledtext import ScrolledText
 
 import asset_guidelines as ag
 import folders as fl
+import supplier_files as sf
 from image_convert import AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images
 from lyreco_theme import COLORS, resolve_fonts
 from sap_code_report import create_report, latest_report
@@ -90,7 +93,7 @@ class App(tk.Tk):
         # The height leaves room for the title bar and the taskbar, which
         # winfo_screenheight() does not subtract.
         width = min(int(900 * self.scale), self.winfo_screenwidth() - 40)
-        height = min(int(860 * self.scale), self.winfo_screenheight() - int(140 * self.scale))
+        height = min(int(960 * self.scale), self.winfo_screenheight() - int(140 * self.scale))
         x = max(0, (self.winfo_screenwidth() - width) // 2)
         self.minsize(int(720 * self.scale), int(560 * self.scale))
         self.geometry(f"{width}x{height}+{x}+{int(10 * self.scale)}")
@@ -211,8 +214,18 @@ class App(tk.Tk):
         ttk.Label(status, textvariable=self.status_text, style="Status.TLabel").pack(
             anchor="w", pady=(10, 0))
 
-        # 2. convert
-        row = self._card(body, "2", "Convert images",
+        # 2. download & rename
+        row = self._card(body, "2", "Download & rename supplier images",
+                         "Fill in the list in 0_Supplier_Downloads: per row a web address or a "
+                         "supplier file name, and the SAP name it should get. The images land "
+                         "in 2_Image_Downloads with their SAP name and their real extension "
+                         "(a .png stays .png). Skip this step if your images already have SAP names.")
+        self._button(row, "Download & rename", self.download_rename, primary=True)
+        self._button(row, "Open list", self.open_list)
+        self._button(row, "Open supplier folder", self.open_supplier)
+
+        # 3. convert
+        row = self._card(body, "3", "Convert images",
                          "Put the downloaded images in 2_Image_Downloads first (.png, .webp, "
                          ".avif, .tif, .gif, .bmp, .heic or .jpg). Everything is "
                          "converted to .jpg with a white background, then checked against the "
@@ -224,8 +237,8 @@ class App(tk.Tk):
                         variable=self.keep_originals, style="Card.TCheckbutton").pack(
             side="left", padx=(8, 0))
 
-        # 3. zip
-        row = self._card(body, "3", "Make zip files for STEP",
+        # 4. zip
+        row = self._card(body, "4", "Make zip files for STEP",
                          "Bundles the converted images into zip files of max 400, "
                          "ready to upload to STEP.")
         self._button(row, "Make zip files", self.make_zips, primary=True)
@@ -234,8 +247,8 @@ class App(tk.Tk):
                         variable=self.clean_zips, style="Card.TCheckbutton").pack(
             side="left", padx=(8, 0))
 
-        # 4. after upload
-        row = self._card(body, "4", "After uploading to STEP",
+        # 5. after upload
+        row = self._card(body, "5", "After uploading to STEP",
                          "Tick the zip files you have uploaded. They move to "
                          "3_ZIP_uploads_STEP\\DONE, so only zips that still need uploading remain.")
         # One checkbox per waiting zip, rebuilt by _refresh(). Parts of one
@@ -339,12 +352,13 @@ class App(tk.Tk):
             self.status_text.set("Choose a folder to start.")
         else:
             f = self.folders
+            supplier = fl.count_files(f.supplier, IMAGE_EXTS)
             waiting = fl.count_files(f.downloads, IMAGE_EXTS)
             converted = fl.count_files(f.converted, {".jpg"})
             zips = fl.count_files(f.zips, {".zip"})
             self.status_text.set(
-                f"To convert: {waiting}     ·     Ready to zip: {converted}     ·     "
-                f"Zips to upload: {zips}")
+                f"Supplier images: {supplier}     ·     To convert: {waiting}     ·     "
+                f"Ready to zip: {converted}     ·     Zips to upload: {zips}")
         self._rebuild_zip_list()
         self._set_buttons()
 
@@ -421,6 +435,29 @@ class App(tk.Tk):
                     "info": messagebox.showinfo}[kind]
             show(APP_NAME, message, parent=self)
 
+    def download_rename(self):
+        if not self._need_folder():
+            return
+        folders = self.folders
+
+        def work():
+            try:
+                stats = sf.prepare(folders, log=self.log)
+            except sf.ListInUse as e:
+                return ("warn", str(e))
+            if stats is None:
+                return ("info", f"Fill in {sf.LIST_NAME} in 0_Supplier_Downloads first "
+                                "(click 'Open list'), then try again.")
+            if stats["failed"]:
+                return ("warn", f"{len(stats['failed'])} row(s) failed and "
+                                f"{stats['ok']} image(s) were placed in 2_Image_Downloads.\n\n"
+                                f"The Result column in {stats['result_file'].name} says why.")
+            return ("info", f"{stats['ok']} image(s) placed in 2_Image_Downloads"
+                            + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
+                            + ".\n\nNext: step 3, Convert images.")
+
+        self._run("Download & rename", work)
+
     def convert(self):
         if not self._need_folder():
             return
@@ -459,9 +496,9 @@ class App(tk.Tk):
             created = batch_zip_files(folders, clean=clean, log=self.log)
             if not created:
                 return ("info", "There are no converted images to zip.\n\n"
-                                "Convert images first (step 2).")
+                                "Convert images first (step 3).")
             return ("info", f"{len(created)} zip file(s) are ready in 3_ZIP_uploads_STEP.\n\n"
-                            "Upload them to STEP, then use step 4.")
+                            "Upload them to STEP, then use step 5.")
 
         self._run("Make zip files", work)
 
@@ -495,6 +532,15 @@ class App(tk.Tk):
         if self._need_folder():
             open_in_explorer(self.folders.images)
 
+    def open_list(self):
+        if self._need_folder():
+            open_in_explorer(sf.make_template(self.folders))
+
+    def open_supplier(self):
+        if self._need_folder():
+            self.folders.supplier.mkdir(parents=True, exist_ok=True)
+            open_in_explorer(self.folders.supplier)
+
     def open_zips(self):
         if self._need_folder():
             self.folders.zips.mkdir(parents=True, exist_ok=True)
@@ -512,8 +558,8 @@ class App(tk.Tk):
 
 
 def self_test(result_file):
-    """Converts one image of every supported format in a temp folder and
-    writes PASS/FAIL to `result_file`.
+    """Renames a supplier image through the list, converts one image of every
+    supported format in a temp folder and writes PASS/FAIL to `result_file`.
 
     Exists for the built exe: PyInstaller decides by itself which image
     plugins to pack, and a missing AVIF or HEIC decoder only shows up when
@@ -521,6 +567,7 @@ def self_test(result_file):
     the file.
     """
     import tempfile
+    from openpyxl import load_workbook
     from PIL import Image
 
     # (extension, mode, colour): the png has transparency, the tif is CMYK as
@@ -540,6 +587,23 @@ def self_test(result_file):
     with tempfile.TemporaryDirectory() as tmp:
         f = fl.Folders(Path(tmp) / "Self Test" / "Assets_downloads" / "Images")
         f.create_missing()
+
+        # A PNG listed as .jpg must arrive as .png; the repeated row is skipped.
+        Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(f.supplier / "24-185_d0.png")
+        sf.make_template(f)
+        wb = load_workbook(sf.list_path(f))
+        for row in [("24-185_d0.png", "111.jpg"), ("24-185_d0.png", "222_d1.jpg"),
+                    ("24-185_d0.png", "222_d1.jpg")]:
+            wb["List"].append(row)
+        wb.save(sf.list_path(f))
+        renamed = sf.prepare(f, log=lambda _: None)
+        rename_ok = (renamed is not None and renamed["ok"] == 2 and renamed["skipped"] == 1
+                     and (f.downloads / "111.png").exists()
+                     and (f.downloads / "222_d1.png").exists()
+                     and (f.supplier_done / "24-185_d0.png").exists())
+        lines.append(f"rename: {'ok' if rename_ok else renamed}")
+        ok = ok and rename_ok
+
         for ext, mode, color in samples:
             try:
                 Image.new(mode, (16, 16), color).save(f.downloads / f"1{ext}.{ext}")

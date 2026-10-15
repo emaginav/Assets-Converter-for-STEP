@@ -1,6 +1,6 @@
 # Image Converter for STEP
 
-Version 1.3
+Version 1.4
 
 A small Windows program that prepares product images for upload to STEP. It
 does the same work as the three Python scripts in the `new-person` folder
@@ -11,7 +11,7 @@ buttons instead of a terminal. No Python is needed on the computer that runs it.
 
 ### Start
 
-Double-click `Image_Converter_for_STEP_v1.3.exe` (the number is the
+Double-click `Image_Converter_for_STEP_v1.4.exe` (the number is the
 version; use the highest one you have). The first time, Windows may show
 a blue "Windows protected your PC" screen, because the program is not signed
 by a software publisher. Click **More info**, then **Run anyway**. If your
@@ -23,7 +23,30 @@ laptop does not allow this, ask your IT department.
    for example `Jan Peeters`. Picking its `Images` folder works too. The
    program remembers your choice for next time. The line below the folder
    shows how many images are waiting at each stage.
-2. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
+2. **Download & rename.** For supplier images that do not have SAP names
+   yet. Click **Open list**: it opens `Rename_list.xlsx` in
+   `0_Supplier_Downloads`. Per row, fill in the **Source**, which is a web
+   address or the name of a file you put in `0_Supplier_Downloads`, and the
+   **New name**, the SAP name (`14731396` or `14731396_d1`). One source may be
+   on several rows, for several SAP codes. Save and close the list in Excel
+   (in a Teams folder Excel locks it), then click **Download & rename**.
+   Every image lands in `2_Image_Downloads` under its SAP name, and the
+   **Result** column says per row what happened.
+
+   The extension comes from the file itself, not from the list: a PNG listed
+   as `17974475_d1.jpg` becomes `17974475_d1.png`, so the next step converts
+   it properly (white background) instead of passing it on as a fake .jpg.
+   A download that is not an image (an error page, a PDF) is not placed.
+   Links from webshops with `/media/catalog/product/cache/<code>/` in them
+   point to a resized copy; the tool fetches the full-size original instead
+   (Result: "original instead of cache"), and falls back to the link itself
+   if there is no original. Other links, including anything after a `?`, are
+   used exactly as pasted.
+   Nothing in `2_Image_Downloads` is overwritten; a SAP name that is already
+   there is skipped. Supplier files whose rows all succeeded move to
+   `0_Supplier_Downloads\DONE`. Empty the list before the next round.
+   Skip this step when your images already have SAP names.
+3. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
    click **Convert images**. Everything becomes a .jpg with a white
    background. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
    .heic/.heif and .jpg; of an animated GIF or a multi-page TIFF only the
@@ -44,10 +67,10 @@ laptop does not allow this, ask your IT department.
    the pixels. The guide's CMYK
    rule is not checked: converting to JPG always gives RGB, which is what
    the webshop uses.
-3. **Make zip files.** Click **Make zip files**. The images are bundled into
+4. **Make zip files.** Click **Make zip files**. The images are bundled into
    zip files of at most 400, in `3_ZIP_uploads_STEP`, and moved to the
    `5_Uploaded` archive. Click **Open zip folder** and upload the zips to STEP.
-4. **After uploading.** Every zip still waiting in `3_ZIP_uploads_STEP` has
+5. **After uploading.** Every zip still waiting in `3_ZIP_uploads_STEP` has
    its own tick box. Tick the zips you have uploaded (or click **Tick all**),
    then click **Move ticked zips to DONE**. They move to
    `3_ZIP_uploads_STEP\DONE`, so only zips that still need uploading remain.
@@ -75,6 +98,7 @@ laptop does not allow this, ask your IT department.
 | File | What it does |
 |---|---|
 | `app.py` | The window. Runs the work in a background thread. |
+| `supplier_files.py` | Step 2: download and rename from `Rename_list.xlsx`. Replaces `RENAME.xlsm` and `Supplier downloader.xlsm`. |
 | `image_convert.py` | Conversion rules, ported from `convert_to_jpg.py`. |
 | `sap_code_report.py` | The Excel report, ported from the template's `sap_code_report.py`. |
 | `asset_guidelines.py` | The check against the Lyreco Asset Guidelines; only reports. |
@@ -102,6 +126,11 @@ Each user's last-used folder is stored in
 can sit in a shared folder.
 
 ## Version history
+
+- **1.4** (2026-10-15): new step 2, Download & rename. Downloads or renames
+  supplier images to SAP names from one list in the new folder
+  `0_Supplier_Downloads`, and gives each file the extension of its real
+  format. Webshop cache links are replaced by the full-size original. The other steps move up one number.
 
 - **1.3** (2026-10-12): checks every converted image against the Lyreco
   Asset Guidelines (size, dpi, product fill, real JPEG, naming) and reports

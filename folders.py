@@ -5,7 +5,9 @@ Every person has the same structure (see the new-person template in
 NextGen Datacleaning/Studenten):
 
     <First name Last name>/Assets_downloads/Images/
-        2_Image_Downloads/       downloaded images go here
+        0_Supplier_Downloads/    supplier files + Rename_list.xlsx
+            DONE/                supplier files already renamed
+        2_Image_Downloads/       downloaded images go here, with SAP names
         1_Converted_images/      converted .jpg files, current round
         3_ZIP_uploads_STEP/      zip files ready for STEP
             DONE/                zip files already uploaded
@@ -18,6 +20,8 @@ find_images_dir() accepts both instead of making them guess which one.
 
 from pathlib import Path
 
+SUPPLIER = "0_Supplier_Downloads"
+SUPPLIER_DONE = "DONE"
 DOWNLOADS = "2_Image_Downloads"
 CONVERTED = "1_Converted_images"
 ZIPS = "3_ZIP_uploads_STEP"
@@ -31,6 +35,8 @@ class Folders:
 
     def __init__(self, images_dir):
         self.images = Path(images_dir)
+        self.supplier = self.images / SUPPLIER
+        self.supplier_done = self.supplier / SUPPLIER_DONE
         self.downloads = self.images / DOWNLOADS
         self.converted = self.images / CONVERTED
         self.zips = self.images / ZIPS
@@ -39,7 +45,7 @@ class Folders:
         self.uploaded = self.images / UPLOADED
 
     def all(self):
-        return [self.downloads, self.converted, self.zips, self.zips_done,
+        return [self.supplier, self.supplier_done, self.downloads, self.converted, self.zips, self.zips_done,
                 self.converted_done, self.uploaded]
 
     def missing(self):
@@ -75,6 +81,7 @@ def find_images_dir(chosen):
         chosen / "Images",
         chosen / "Assets_downloads" / "Images",
         chosen.parent,                       # picked e.g. 2_Image_Downloads
+        chosen.parent.parent,                # picked 0_Supplier_Downloads/DONE
     ]
     for candidate in candidates:
         if (candidate / DOWNLOADS).is_dir():

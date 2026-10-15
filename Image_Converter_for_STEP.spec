@@ -9,7 +9,7 @@
 # Unlike STEP Content Studio's spec, Pillow is NOT excluded here: it is the
 # whole point of this tool. AVIF support comes from Pillow itself (11.3+), so
 # no plugin needs to be listed. Check a fresh build with
-#     dist\Image_Converter_for_STEP_v1.3.exe --self-test result.txt
+#     dist\Image_Converter_for_STEP_v1.4.exe --self-test result.txt
 # which converts one image of every format and writes PASS or FAIL.
 #
 # The exe name carries the version from version.py, so building a new
