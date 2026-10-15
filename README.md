@@ -119,7 +119,15 @@ change to one belongs in the other too, or the two will drift apart.
   image of every format. The build is good when the self-test says **PASS**.
   Earlier versions in `dist\` stay as they are.
 - **Release a change:** raise `APP_VERSION` in `version.py`, add a line to the
-  history below, rebuild, and share the new exe.
+  history below, rebuild, and share the new exe. Then update the user manual
+  (below).
+- **User manual:** `manual\make_manual.py` writes the Dutch and English PDF
+  manual, with bookmarks per chapter. Double-click `manual\make_manual.bat`:
+  it writes the PDFs straight to
+  `___TOOLS\Image Converter for STEP\Handleiding_Collect_Assets` when that
+  Teams folder is synced on this PC, otherwise to `manual\output`. The version
+  number comes from `version.py`; the text is in the script, so change it there
+  when the tool changes. `manual\app.png` is the screenshot of the window.
 
 Each user's last-used folder is stored in
 `%APPDATA%\ImageConverterSTEP\settings.json`, not next to the exe, so the exe

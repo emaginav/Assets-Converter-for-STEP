@@ -5,3 +5,6 @@ __pycache__/
 # Build output: the exe is rebuilt from source with build_exe.bat
 dist/
 build/
+
+# Manual built locally when the Teams folder is not synced
+manual/output/
