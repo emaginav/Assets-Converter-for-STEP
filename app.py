@@ -104,6 +104,7 @@ class App(tk.Tk):
         self.busy = False
         self.messages = queue.Queue()
         self.action_buttons = []
+        self.step_titles = {}  # step number -> (label, its text)
 
         self.keep_originals = tk.BooleanVar(value=False)
         self.clean_zips = tk.BooleanVar(value=False)
@@ -137,6 +138,8 @@ class App(tk.Tk):
         s.configure("Card.TLabel", background=c["surface"], foreground=c["text"])
         s.configure("Step.TLabel", background=c["surface"], foreground=c["primary"],
                     font=(f, 12, "bold"))
+        s.configure("StepDone.TLabel", background=c["surface"], foreground=c["success"],
+                    font=(f, 12, "bold"))
         s.configure("Muted.TLabel", background=c["surface"], foreground=c["muted"],
                     font=(f, 9))
         s.configure("Status.TLabel", background=c["surface"], foreground=c["ink"],
@@ -167,8 +170,11 @@ class App(tk.Tk):
         head = ttk.Frame(card, style="Card.TFrame", padding=0)
         head.configure(borderwidth=0)
         head.pack(fill="x")
-        ttk.Label(head, text=f"{step}  {title}" if step else title,
-                  style="Step.TLabel").pack(side="left")
+        text = f"{step}  {title}" if step else title
+        label = ttk.Label(head, text=text, style="Step.TLabel")
+        label.pack(side="left")
+        if step:
+            self.step_titles[step] = (label, text)
         if hint:
             label = ttk.Label(card, text=hint, style="Muted.TLabel", justify="left")
             label.pack(anchor="w", fill="x", pady=(2, 8))
@@ -395,7 +401,17 @@ class App(tk.Tk):
         save_settings(self.settings)
         self.log(f"── Folder: {images_dir}")
         self.log(f"   Zip files will be named Converted_images_{self.folders.person_name()}_part…")
+        self._step_done("1")
         self._refresh()
+
+    def _step_done(self, step):
+        """Turns a step's title green with a tick, and the steps after it back
+        to blue: running step 3 again starts a new round for steps 4 and 5."""
+        for number, (label, text) in self.step_titles.items():
+            if number == step:
+                label.configure(text=f"{text}   ✓", style="StepDone.TLabel")
+            elif number > step:
+                label.configure(text=text, style="Step.TLabel")
 
     def _refresh(self):
         if not self.folders:
@@ -454,9 +470,10 @@ class App(tk.Tk):
 
     # ── running work ──────────────────────────────────────────────────
 
-    def _run(self, title, work):
-        """Runs `work()` in a background thread; `work` returns an optional
-        (kind, message) tuple to show in a dialog when it is done."""
+    def _run(self, title, work, step):
+        """Runs `work()` in a background thread. `work` returns (result, done):
+        result is an optional (kind, message) tuple to show in a dialog when
+        it is finished, done says whether `step` turns green."""
         if self.busy:
             return
         self.busy = True
@@ -465,19 +482,21 @@ class App(tk.Tk):
         self.log(f"── {title}")
 
         def worker():
-            result = None
+            result, done = None, False
             try:
-                result = work()
+                result, done = work()
             except Exception as e:
                 self.log(f"ERROR: {e}")
                 self.log(traceback.format_exc())
                 result = ("error", f"Something went wrong:\n\n{e}\n\nSee the messages for details.")
-            self.after(0, lambda: self._finish(result))
+            self.after(0, lambda: self._finish(result, step if done else None))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _finish(self, result):
+    def _finish(self, result, done_step):
         self.busy = False
+        if done_step:
+            self._step_done(done_step)
         self._refresh()
         if result:
             kind, message = result
@@ -494,19 +513,19 @@ class App(tk.Tk):
             try:
                 stats = sf.prepare(folders, log=self.log)
             except sf.ListInUse as e:
-                return ("warn", str(e))
+                return ("warn", str(e)), False
             if stats is None:
                 return ("info", f"Fill in {sf.LIST_NAME} in 0_Supplier_Downloads first "
-                                "(click 'Open list'), then try again.")
+                                "(click 'Open list'), then try again."), False
             if stats["failed"]:
                 return ("warn", f"{len(stats['failed'])} row(s) failed and "
                                 f"{stats['ok']} image(s) were placed in 2_Image_Downloads.\n\n"
-                                f"The Result column in {stats['result_file'].name} says why.")
+                                f"The Result column in {stats['result_file'].name} says why."), False
             return ("info", f"{stats['ok']} image(s) placed in 2_Image_Downloads"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
-                            + ".\n\nNext: step 3, Convert images.")
+                            + ".\n\nNext: step 3, Convert images."), True
 
-        self._run("Download & rename", work)
+        self._run("Download & rename", work, "2")
 
     def convert(self):
         if not self._need_folder():
@@ -517,7 +536,7 @@ class App(tk.Tk):
             stats = convert_images(folders, keep_originals=keep, log=self.log)
             if stats is None:
                 return ("info", "There are no images in 2_Image_Downloads.\n\n"
-                                "Put the downloaded images there and try again.")
+                                "Put the downloaded images there and try again."), False
             checks = ag.check_folder(folders.converted)
             ag.log_summary(checks, self.log)
             self.log("")
@@ -531,11 +550,14 @@ class App(tk.Tk):
             if flagged:
                 warnings.append(f"{flagged} image(s) do not meet the Lyreco Asset Guidelines. "
                                 "Click 'Open report' and see the 'Guidelines' sheet.")
+            # Images that break the guidelines are converted all the same, so
+            # only files that could not be converted keep the step blue.
+            done = not stats["failed"]
             if warnings:
-                return ("warn", "\n\n".join(warnings))
-            return None
+                return ("warn", "\n\n".join(warnings)), done
+            return None, done
 
-        self._run("Convert images", work)
+        self._run("Convert images", work, "3")
 
     def make_zips(self):
         if not self._need_folder():
@@ -546,11 +568,11 @@ class App(tk.Tk):
             created = batch_zip_files(folders, clean=clean, log=self.log)
             if not created:
                 return ("info", "There are no converted images to zip.\n\n"
-                                "Convert images first (step 3).")
+                                "Convert images first (step 3)."), False
             return ("info", f"{len(created)} zip file(s) are ready in 3_ZIP_uploads_STEP.\n\n"
-                            "Upload them to STEP, then use step 5.")
+                            "Upload them to STEP, then use step 5."), True
 
-        self._run("Make zip files", work)
+        self._run("Make zip files", work, "4")
 
     def zips_done(self):
         if not self._need_folder():
@@ -573,8 +595,11 @@ class App(tk.Tk):
 
         def work():
             move_zips_to_done(folders, names=ticked, log=self.log)
+            # Green only once every zip is uploaded: parts of one round are
+            # often uploaded at different moments.
+            return None, not waiting_zips(folders)
 
-        self._run("Move ticked zips to DONE", work)
+        self._run("Move ticked zips to DONE", work, "5")
 
     # ── opening things ────────────────────────────────────────────────
 

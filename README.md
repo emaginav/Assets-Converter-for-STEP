@@ -135,6 +135,9 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.5** (2026-10-20): a step's title turns green with a tick once it has
+  been carried out, and the steps after it turn blue again. Step 5 only turns
+  green when every zip has been moved to DONE.
 - **1.4.1** (2026-10-20): the steps scroll when the screen is too short for
   all five. Since 1.4 the buttons of step 5 (Move ticked zips to DONE, Tick
   all) and the messages fell off the bottom on laptop screens.
