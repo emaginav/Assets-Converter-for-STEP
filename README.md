@@ -135,6 +135,9 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.4.1** (2026-10-20): the steps scroll when the screen is too short for
+  all five. Since 1.4 the buttons of step 5 (Move ticked zips to DONE, Tick
+  all) and the messages fell off the bottom on laptop screens.
 - **1.4** (2026-10-15): new step 2, Download & rename. Downloads or renames
   supplier images to SAP names from one list in the new folder
   `0_Supplier_Downloads`, and gives each file the extension of its real

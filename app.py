@@ -187,6 +187,49 @@ class App(tk.Tk):
         self.action_buttons.append(b)
         return b
 
+    def _scroll_area(self, parent):
+        """A frame that fills the free space and scrolls vertically when its
+        contents are taller than that space. The scrollbar only shows then."""
+        c = COLORS
+        outer = tk.Frame(parent, bg=c["bg"])
+        outer.pack(fill="both", expand=True)
+        canvas = tk.Canvas(outer, bg=c["bg"], highlightthickness=0, borderwidth=0,
+                           height=1, yscrollincrement=int(20 * self.scale))
+        bar = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        inner = tk.Frame(canvas, bg=c["bg"])
+        window = canvas.create_window(0, 0, window=inner, anchor="nw")
+
+        def fits():
+            return inner.winfo_reqheight() <= canvas.winfo_height()
+
+        def update(_event=None):
+            canvas.configure(scrollregion=(0, 0, canvas.winfo_width(), inner.winfo_reqheight()))
+            if fits():
+                if bar.winfo_manager():
+                    bar.pack_forget()
+                canvas.yview_moveto(0)
+            elif not bar.winfo_manager():
+                bar.pack(side="right", fill="y", padx=(6, 0), before=canvas)
+
+        def resize(event):
+            canvas.itemconfigure(window, width=event.width)
+            update()
+
+        def wheel(event):
+            # bind_all, so the wheel works over any card; only when the
+            # pointer is above the steps, not above the messages.
+            over = self.winfo_containing(event.x_root, event.y_root)
+            if over is None or not str(over).startswith(str(canvas)) or fits():
+                return
+            canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+
+        canvas.bind("<Configure>", resize)
+        inner.bind("<Configure>", update)
+        self.bind_all("<MouseWheel>", wheel, add="+")
+        return inner
+
     def _build(self):
         c = COLORS
         header = tk.Frame(self, bg=c["primary"])
@@ -200,8 +243,15 @@ class App(tk.Tk):
         body = tk.Frame(self, bg=c["bg"])
         body.pack(fill="both", expand=True, padx=20, pady=16)
 
+        # The messages keep their place at the bottom; the steps above them
+        # scroll once the screen is too short for all five. Without that, Tk
+        # silently cuts off whatever was packed last, such as step 5's buttons.
+        log_area = tk.Frame(body, bg=c["bg"])
+        log_area.pack(side="bottom", fill="x")
+        steps = self._scroll_area(body)
+
         # 1. folder
-        row = self._card(body, "1", "Choose your folder",
+        row = self._card(steps, "1", "Choose your folder",
                          "Your own person folder (e.g. 'Jan Peeters') or its Images folder.")
         entry = tk.Entry(row, textvariable=self.folder_text, state="readonly",
                          readonlybackground=c["input_bg"], fg=c["text"], relief="flat",
@@ -215,7 +265,7 @@ class App(tk.Tk):
             anchor="w", pady=(10, 0))
 
         # 2. download & rename
-        row = self._card(body, "2", "Download & rename supplier images",
+        row = self._card(steps, "2", "Download & rename supplier images",
                          "Fill in the list in 0_Supplier_Downloads: per row a web address or a "
                          "supplier file name, and the SAP name it should get. The images land "
                          "in 2_Image_Downloads with their SAP name and their real extension "
@@ -225,7 +275,7 @@ class App(tk.Tk):
         self._button(row, "Open supplier folder", self.open_supplier)
 
         # 3. convert
-        row = self._card(body, "3", "Convert images",
+        row = self._card(steps, "3", "Convert images",
                          "Put the downloaded images in 2_Image_Downloads first (.png, .webp, "
                          ".avif, .tif, .gif, .bmp, .heic or .jpg). Everything is "
                          "converted to .jpg with a white background, then checked against the "
@@ -238,7 +288,7 @@ class App(tk.Tk):
             side="left", padx=(8, 0))
 
         # 4. zip
-        row = self._card(body, "4", "Make zip files for STEP",
+        row = self._card(steps, "4", "Make zip files for STEP",
                          "Bundles the converted images into zip files of max 400, "
                          "ready to upload to STEP.")
         self._button(row, "Make zip files", self.make_zips, primary=True)
@@ -248,7 +298,7 @@ class App(tk.Tk):
             side="left", padx=(8, 0))
 
         # 5. after upload
-        row = self._card(body, "5", "After uploading to STEP",
+        row = self._card(steps, "5", "After uploading to STEP",
                          "Tick the zip files you have uploaded. They move to "
                          "3_ZIP_uploads_STEP\\DONE, so only zips that still need uploading remain.")
         # One checkbox per waiting zip, rebuilt by _refresh(). Parts of one
@@ -262,17 +312,17 @@ class App(tk.Tk):
         self._button(row, "Untick all", lambda: self._tick_all(False))
 
         # log
-        log_head = tk.Frame(body, bg=c["bg"])
+        log_head = tk.Frame(log_area, bg=c["bg"])
         log_head.pack(fill="x", pady=(4, 4))
         tk.Label(log_head, text="Messages", bg=c["bg"], fg=c["muted"],
                  font=(self.font, 9, "bold")).pack(side="left")
         ttk.Button(log_head, text="Clear", command=self.clear_log).pack(side="right")
 
-        self.log_box = ScrolledText(body, height=10, wrap="word", state="disabled",
+        self.log_box = ScrolledText(log_area, height=9, wrap="word", state="disabled",
                                     font=(self.mono, 9), bg=c["input_bg"], fg=c["text"],
                                     relief="flat", highlightthickness=1,
                                     highlightbackground=c["border"])
-        self.log_box.pack(fill="both", expand=True)
+        self.log_box.pack(fill="x")
         self.log_box.tag_configure("error", foreground=c["danger"])
         self.log_box.tag_configure("warn", foreground=c["warning_text"])
         self.log_box.tag_configure("ok", foreground=c["success"])
