@@ -22,8 +22,8 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (Image, KeepTogether, ListFlowable, ListItem, PageBreak,
-                                Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
+from reportlab.platypus import (CondPageBreak, Image, KeepTogether, ListFlowable, ListItem,
+                                PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -61,6 +61,8 @@ S = {
     "title": ParagraphStyle("title", fontName="Segoe-Bold", fontSize=26, leading=31, textColor=BLUE),
     "subtitle": ParagraphStyle("subtitle", fontName="Segoe", fontSize=13, leading=18, textColor=MUTED),
     "caption": ParagraphStyle("caption", fontName="Segoe", fontSize=9, leading=12.5, textColor=MUTED),
+    # No keepWithNext: it moves a heading along with a whole long table.
+    # keep_headings() keeps headings off the bottom of a page instead.
     "h1": ParagraphStyle("h1", fontName="Segoe-Bold", fontSize=16, leading=21, textColor=BLUE,
                          spaceBefore=14, spaceAfter=6),
     "h2": ParagraphStyle("h2", fontName="Segoe-Bold", fontSize=12, leading=16, textColor=BLUE,
@@ -212,35 +214,16 @@ def build(path, T):
     story += [p(f'<font color="#2d2e87"><b>{n + 1}</b></font>&nbsp;&nbsp;&nbsp;{t}', "toc")
               for n, t in enumerate(T["toc"])]
     story.append(Spacer(1, 8 * mm))
+    body = []
     for block in T["body"]:
         kind = block[0]
         if kind == "h1":
-            story.append(Heading(block[1], "h1", 0))
+            body.append(Heading(block[1], "h1", 0))
         elif kind == "h2":
-            story.append(Heading(block[1], "h2", 1))
-        elif kind == "p":
-            story.append(p(block[1]))
-        elif kind == "bullets":
-            story.append(bullets(block[1]))
-        elif kind == "steps":
-            story.append(bullets(block[1], numbered=True))
-        elif kind == "table":
-            story.append(table(block[1], block[2]))
-        elif kind == "sheet":
-            story.append(sheet(*block[1:]))
-        elif kind == "tip":
-            story.append(box(block[1], block[2], "tip"))
-        elif kind == "warn":
-            story.append(box(block[1], block[2], "warn"))
-        elif kind == "tree":
-            story.append(tree(block[1]))
-        elif kind == "img":
-            w, h = ImageReader(str(SHOT)).getSize()
-            img = Image(str(SHOT), width=140 * mm, height=140 * mm * h / w)
-            story.append(KeepTogether([Spacer(1, 4), img, Spacer(1, 3), p(block[1], "caption"),
-                                       Spacer(1, 6)]))
-        elif kind == "pagebreak":
-            story.append(PageBreak())
+            body.append(Heading(block[1], "h2", 1))
+        else:
+            body.append(flowable(block))
+    story += keep_headings(body)
     frame = page_frame(T["footer"])
 
     def first(canvas, doc):
@@ -248,6 +231,60 @@ def build(path, T):
         canvas.showOutline()      # open with the bookmarks panel visible
 
     doc.build(story, onFirstPage=first, onLaterPages=frame)
+
+
+def keep_headings(flowables):
+    """Makes sure a heading never ends a page. The style's keepWithNext does
+    not do that when the next block is a table already held together by
+    KeepTogether, hence by hand:
+      - a short block (one held together, such as a table or an example)
+        becomes one KeepTogether with the heading(s) above it;
+      - before a longer block (a long table, a list) the heading starts a new
+        page only when less than HEADING_ROOM is left, so a two-page table
+        does not leave a page empty by moving along as a whole."""
+    out, pending = [], []
+    for f in flowables:
+        if isinstance(f, Heading):
+            pending.append(f)
+            continue
+        if pending and isinstance(f, KeepTogether):
+            f = KeepTogether(pending + list(f._content))
+        elif pending:
+            out += [CondPageBreak(HEADING_ROOM)] + pending
+        pending = []
+        out.append(f)
+    return out + pending
+
+
+HEADING_ROOM = 45 * mm
+
+
+def flowable(block):
+    """The flowable for one block of the body, other than a heading."""
+    kind = block[0]
+    if kind == "p":
+        return p(block[1])
+    if kind == "bullets":
+        return bullets(block[1])
+    if kind == "steps":
+        return bullets(block[1], numbered=True)
+    if kind == "table":
+        return table(block[1], block[2])
+    if kind == "sheet":
+        return sheet(*block[1:])
+    if kind == "tip":
+        return box(block[1], block[2], "tip")
+    if kind == "warn":
+        return box(block[1], block[2], "warn")
+    if kind == "tree":
+        return tree(block[1])
+    if kind == "img":
+        w, h = ImageReader(str(SHOT)).getSize()
+        img = Image(str(SHOT), width=140 * mm, height=140 * mm * h / w)
+        return KeepTogether([Spacer(1, 4), img, Spacer(1, 3), p(block[1], "caption"), Spacer(1, 6)])
+    if kind == "pagebreak":
+        return PageBreak()
+    raise ValueError(f"unknown block {kind!r}")
 
 
 TOOLS = r"PRODUCT CONTENT\___TOOLS\Image Converter for STEP"
