@@ -30,6 +30,7 @@ from tkinter.scrolledtext import ScrolledText
 import asset_guidelines as ag
 import folders as fl
 import supplier_files as sf
+import supplier_pdfs as sp
 from image_convert import AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images
 from lyreco_theme import COLORS, resolve_fonts
 from sap_code_report import create_report, latest_report
@@ -274,13 +275,22 @@ class App(tk.Tk):
 
         # 2. download & rename
         row = self._card(steps, "2", "Download & rename supplier images",
-                         "Fill in the list in 0_Supplier_Downloads: per row a web address or a "
-                         "supplier file name, and the SAP name it should get. The images land "
-                         "in 2_Image_Downloads with their SAP name and their real extension "
-                         "(a .png stays .png). Skip this step if your images already have SAP names.")
+                         "Fill in the Images sheet of the list in 0_Supplier_Downloads: per row a "
+                         "web address or a supplier file name, and the SAP name it should get. The "
+                         "images land in 2_Image_Downloads with their SAP name and their real "
+                         "extension (a .png stays .png). Skip this step if your images already "
+                         "have SAP names. Documents go on the PDF sheet and land in the PDF folder "
+                         "next to Images, e.g. SDS_NLBX_14731396_2026-10-21.pdf.")
         self._button(row, "Download & rename", self.download_rename, primary=True)
         self._button(row, "Open list", self.open_list)
         self._button(row, "Open supplier folder", self.open_supplier)
+        # A row of its own: PDFs are a separate job, done when a supplier sends
+        # documents, and five buttons on one row do not fit a narrow window.
+        pdf_row = ttk.Frame(self.nametowidget(row.winfo_parent()), style="Card.TFrame", padding=0)
+        pdf_row.configure(borderwidth=0)
+        pdf_row.pack(fill="x", pady=(8, 0))
+        self._button(pdf_row, "Download PDFs", self.download_pdfs)
+        self._button(pdf_row, "Open PDF folder", self.open_pdfs)
 
         # 3. convert
         row = self._card(steps, "3", "Convert images",
@@ -542,6 +552,32 @@ class App(tk.Tk):
 
         self._run("Download & rename", work, "2")
 
+    def download_pdfs(self):
+        if not self._need_folder():
+            return
+        folders = self.folders
+
+        def work():
+            try:
+                stats = sp.prepare_pdfs(folders, log=self.log)
+            except sf.ListInUse as e:
+                return ("warn", str(e)), False
+            if stats is None:
+                return ("info", f"Fill in the {sf.PDF_SHEET} sheet of {sf.LIST_NAME} in "
+                                "0_Supplier_Downloads first (click 'Open list'), then try again."), False
+            where = f"{folders.pdfs.parent.name}\\{folders.pdfs.name}"
+            # The colour of step 2 stays about the images: PDFs do not go on
+            # to steps 3-5, so they say nothing about where the round stands.
+            if stats["failed"]:
+                return ("warn", f"{len(stats['failed'])} row(s) failed and "
+                                f"{stats['ok']} PDF(s) were placed in {where}.\n\n"
+                                f"The Result column in {stats['result_file'].name} says why."), False
+            return ("info", f"{stats['ok']} PDF(s) placed in {where}"
+                            + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
+                            + "."), False
+
+        self._run("Download PDFs", work, "2")
+
     def convert(self):
         if not self._need_folder():
             return
@@ -633,6 +669,11 @@ class App(tk.Tk):
             self.folders.supplier.mkdir(parents=True, exist_ok=True)
             open_in_explorer(self.folders.supplier)
 
+    def open_pdfs(self):
+        if self._need_folder():
+            self.folders.pdfs.mkdir(parents=True, exist_ok=True)
+            open_in_explorer(self.folders.pdfs)
+
     def open_zips(self):
         if self._need_folder():
             self.folders.zips.mkdir(parents=True, exist_ok=True)
@@ -684,17 +725,39 @@ def self_test(result_file):
         Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(f.supplier / "24-185_d0.png")
         sf.make_template(f)
         wb = load_workbook(sf.list_path(f))
-        for row in [("24-185_d0.png", "111.jpg"), ("24-185_d0.png", "222_d1.jpg"),
-                    ("24-185_d0.png", "222_d1.jpg")]:
-            wb["List"].append(row)
+        # Variant 444 has no source and gets the two images of its PG ID.
+        for r, row in enumerate([("", "", "24-185_d0.png", "111.jpg"),
+                                 ("", "", "24-185_d0.png", "222_d1.jpg"),
+                                 ("", "", "24-185_d0.png", "222_d1.jpg"),
+                                 ("333", "PG_1", "24-185_d0.png", ""),
+                                 ("333", "PG_1", "24-185_d0.png", "_d1"),
+                                 ("444", "PG_1", "", "")], start=2):
+            for c, value in enumerate(row, start=1):
+                wb[sf.IMAGES_SHEET].cell(row=r, column=c, value=value or None)
+        # A PDF row, a "PDF" that is really a web page (refused), and variant
+        # 556 that gets the document of its PG ID.
+        (f.supplier / "sheet.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        (f.supplier / "page.pdf").write_bytes(b"<html>Not found</html>")
+        for r, row in enumerate([("111", "", "SDS", "NLBX", 2026, 1, 5, "sheet.pdf"),
+                                 ("111", "", "TS", "ENBX", 2026, 1, 5, "page.pdf"),
+                                 ("555", "PG_2", "IFU", "FRBX", 2026, 1, 5, "sheet.pdf"),
+                                 ("556", "PG_2")], start=2):
+            for c, value in enumerate(row, start=1):
+                wb[sf.PDF_SHEET].cell(row=r, column=c, value=value or None)
         wb.save(sf.list_path(f))
         renamed = sf.prepare(f, log=lambda _: None)
-        rename_ok = (renamed is not None and renamed["ok"] == 2 and renamed["skipped"] == 1
-                     and (f.downloads / "111.png").exists()
-                     and (f.downloads / "222_d1.png").exists()
+        rename_ok = (renamed is not None and renamed["ok"] == 6 and renamed["skipped"] == 1
+                     and all((f.downloads / n).exists() for n in
+                             ["111.png", "222_d1.png", "333.png", "333_d1.png", "444.png",
+                              "444_d1.png"])
                      and (f.supplier_done / "24-185_d0.png").exists())
         lines.append(f"rename: {'ok' if rename_ok else renamed}")
-        ok = ok and rename_ok
+        pdfs = sp.prepare_pdfs(f, log=lambda _: None)
+        pdf_ok = (pdfs is not None and pdfs["ok"] == 3 and len(pdfs["failed"]) == 1
+                  and (f.pdfs / "Safety Data Sheet" / "NL" / "SDS_NLBX_111_2026-01-05.pdf").exists()
+                  and (f.pdfs / "Instruction for Use" / "FR" / "IFU_FRBX_556_2026-01-05.pdf").exists())
+        lines.append(f"pdf: {'ok' if pdf_ok else pdfs}")
+        ok = ok and rename_ok and pdf_ok
 
         for ext, mode, color in samples:
             try:

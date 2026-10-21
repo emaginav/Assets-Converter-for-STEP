@@ -13,6 +13,8 @@ NextGen Datacleaning/Studenten):
             DONE/                zip files already uploaded
         4_Converted_Done/        processed originals (backup)
         5_Uploaded/              archive of everything already zipped
+    <First name Last name>/Assets_downloads/PDF/
+                                 renamed supplier PDFs (made when needed)
 
 People will pick either their person folder or the Images folder itself, so
 find_images_dir() accepts both instead of making them guess which one.
@@ -28,6 +30,7 @@ ZIPS = "3_ZIP_uploads_STEP"
 ZIPS_DONE = "DONE"
 CONVERTED_DONE = "4_Converted_Done"
 UPLOADED = "5_Uploaded"
+PDFS = "PDF"            # next to the Images folder, not inside it
 
 
 class Folders:
@@ -43,10 +46,11 @@ class Folders:
         self.zips_done = self.zips / ZIPS_DONE
         self.converted_done = self.images / CONVERTED_DONE
         self.uploaded = self.images / UPLOADED
+        self.pdfs = self.images.parent / PDFS
 
     def all(self):
-        # supplier_done is left out: it is made on the first move into it, so
-        # nobody looks at an empty folder wondering what it is for.
+        # supplier_done and pdfs are left out: they are made when first used,
+        # so nobody looks at an empty folder wondering what it is for.
         return [self.supplier, self.downloads, self.converted, self.zips, self.zips_done,
                 self.converted_done, self.uploaded]
 

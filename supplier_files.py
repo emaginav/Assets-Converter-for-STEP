@@ -6,13 +6,21 @@ Replaces two Excel macros: RENAME.xlsm (old name -> new name, with the path
 pasted in by hand) and Supplier downloader.xlsm (URL -> name). Each row of
 the list has
 
+  SAP Code  the SAP code the image is for
+  PG ID     the product group of variants, if any
   Source    a URL, or the name of a file in 0_Supplier_Downloads/
-  New name  the SAP name, e.g. 14731396 or 14731396_d1.jpg
+  New name  empty (the SAP code), an ending such as _d1, or a full name
+            such as 14731396_d1.jpg
   Result    filled in by the tool
 
 One source may appear on several rows: a supplier often uses one picture for
 several SAP codes. Local files are therefore copied, not moved, and a URL
 that appears more than once is downloaded only once.
+
+Variants share their pictures. A row with a SAP Code and a PG ID but no
+Source gets every image of the rows of that PG ID that have one, under its
+own SAP code: 17206778_d1 becomes 17206767_d1 (fill down). Only names that
+start with a SAP code can be passed on like that.
 
 THE EXTENSION ALWAYS COMES FROM THE FILE ITSELF, never from the list or the
 URL. Only the stem of "New name" is used. A PNG listed as 17974475_d1.jpg
@@ -47,6 +55,7 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
+from openpyxl.worksheet.datavalidation import DataValidation
 
 import asset_guidelines as ag
 # Importing image_convert also registers the AVIF and HEIC readers with Pillow.
@@ -54,7 +63,67 @@ from image_convert import IMAGE_EXTS, unique_target
 from PIL import Image
 
 LIST_NAME = "Rename_list.xlsx"
-HEADERS = ["Source", "New name", "Result"]
+IMAGES_SHEET = "Images"
+OLD_IMAGES_SHEET = "List"     # its name up to version 1.5
+PDF_SHEET = "PDF"
+HOWTO_SHEET = "How to"
+# SAP Code and PG ID first, so both columns of a STEP export can be pasted in
+# one go. Columns are found by their header, so an older list with Source in
+# column A is still read (and upgraded when it can be saved).
+HEADERS = ["SAP Code", "PG ID", "Source", "New name", "Result"]
+OLD_HEADERS = ["Source", "New name", "Result"]   # up to version 1.5
+
+# The PDF sheet, as on 'Create DOC name' in Supplier downloader.xlsm, with
+# SAP Code and PG ID in front as on the Images sheet. The tool builds the
+# name itself; the formula in DOC name only shows it while filling in.
+PDF_HEADERS = ["SAP Code", "PG ID", "Type", "Language", "Year", "Month", "Day", "URL",
+               "DOC name", "Result"]
+OLD_PDF_HEADERS = ["Type", "Language", "SAP", "Year", "Month", "Day", "URL", "DOC name", "Result"]
+# The STEP naming convention for documents: code -> what the document is.
+PDF_TYPE_NAMES = {
+    "DOC": "Declaration Of Conformity (EC attest)",
+    "EPD": "Environmental Product Declaration",
+    "FC": "Food Contact",
+    "FNIS": "Food Nutritional Info Sheet",
+    "GWP": "Global Warming Potential",
+    "GTC": "Green Tree Certificate",
+    "IFU": "Instruction for Use",
+    "PEF": "Product Environmental Footprint",
+    "SVHC": "REACH Declaration for SVHC",
+    "SDS": "Safety Data Sheet",
+    "SC": "Size Charts",
+    "TS": "Technical Sheet",
+}
+PDF_TYPES = list(PDF_TYPE_NAMES)
+PDF_LANGUAGES = ["ENBX", "FRBX", "NLBX"]
+# Every person's Assets_downloads/PDF has a folder per type with EN, FR and
+# NL in it. The names are those folders' names, which do not always match
+# the descriptions above ("Size Chart", "Reach SVHC").
+PDF_FOLDERS = {
+    "DOC": "Declaration Of Conformity",
+    "EPD": "Environmental Product Declaration",
+    "FC": "Food Contact",
+    "FNIS": "Food Nutrition Info Sheet",
+    "GWP": "Global Warming Potential",
+    "GTC": "Green Tree Certificate",
+    "IFU": "Instruction for Use",
+    "PEF": "Product Environmental Footprint",
+    "SVHC": "Reach SVHC",
+    "SDS": "Safety Data Sheet",
+    "SC": "Size Chart",
+    "TS": "Technical Sheet",
+}
+
+
+PDF_RESULT_COLUMN = PDF_HEADERS.index("Result") + 1
+# Rows that get the name formula and the dropdowns. Enough for a round; a
+# longer list still works, it only lacks the preview in DOC name.
+PDF_FORM_ROWS = 500
+
+
+def pdf_folder(pdfs_dir, doc_type, language):
+    """Where a document goes: PDF/<type folder>/<EN, FR or NL>."""
+    return pdfs_dir / PDF_FOLDERS[doc_type] / language[:2]
 
 # The real format, as Pillow reports it, and the extension it gets. Only
 # formats the conversion step can read; anything else is refused here
@@ -102,50 +171,194 @@ def list_path(folders):
     return folders.supplier / LIST_NAME
 
 
-def make_template(folders):
-    """Creates an empty list, unless there already is one. Returns its path."""
-    path = list_path(folders)
-    if path.exists():
-        return path
-    folders.supplier.mkdir(parents=True, exist_ok=True)
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "List"
-    ws.append(HEADERS)
+def _header(ws, headers):
+    ws.append(headers)
     for cell in ws[1]:
         cell.font = HEADER_FONT
         cell.fill = HEADER_FILL
-    ws.column_dimensions["A"].width = 90
-    ws.column_dimensions["B"].width = 22
-    ws.column_dimensions["C"].width = 45
     ws.freeze_panes = "A2"
+
+
+def _widths(ws, widths):
+    for column, width in zip("ABCDEFGHIJ", widths):
+        ws.column_dimensions[column].width = width
     # Text, so Excel keeps SAP codes as typed instead of making them numbers.
     # On the column, not on cells: formatted empty cells count as used rows.
-    ws.column_dimensions["B"].number_format = "@"
+    ws.column_dimensions["A"].number_format = "@"
 
-    how = wb.create_sheet("How to")
+
+def _add_images_sheet(wb, ws=None):
+    ws = ws or wb.create_sheet(IMAGES_SHEET, 0)
+    ws.title = IMAGES_SHEET
+    _header(ws, HEADERS)
+    _widths(ws, [14, 16, 90, 22, 45])
+
+
+def _type_dropdown():
+    return f'"{",".join(PDF_TYPES)}"'
+
+
+def _pdf_dropdowns(ws):
+    """(Re)places the Type and Language dropdowns."""
+    ws.data_validations.dataValidation = []
+    last = PDF_FORM_ROWS + 1
+    for formula, column in [(_type_dropdown(), "C"), (f'"{",".join(PDF_LANGUAGES)}"', "D")]:
+        dv = DataValidation(type="list", formula1=formula, allow_blank=True)
+        dv.add(f"{column}2:{column}{last}")
+        ws.add_data_validation(dv)
+
+
+def _add_pdf_sheet(wb, index=None):
+    if index is None and IMAGES_SHEET in wb.sheetnames:
+        index = wb.sheetnames.index(IMAGES_SHEET) + 1
+    ws = wb.create_sheet(PDF_SHEET, index)
+    _header(ws, PDF_HEADERS)
+    _widths(ws, [14, 16, 10, 12, 8, 8, 8, 90, 42, 45])
+    _pdf_dropdowns(ws)
+    # The same name the tool will give the file: month and day get two digits.
+    for r in range(2, PDF_FORM_ROWS + 2):
+        ws.cell(row=r, column=9, value=(
+            f'=IF(H{r}="","",C{r}&"_"&D{r}&"_"&A{r}&"_"&E{r}&"-"'
+            f'&TEXT(F{r},"00")&"-"&TEXT(G{r},"00")&".pdf")'))
+    return ws
+
+
+def _headers_of(ws):
+    return [_text(c.value) for c in next(ws.iter_rows(min_row=1, max_row=1), ())]
+
+
+def _upgrade_images_sheet(ws):
+    """Puts SAP Code and PG ID in front of a list from version 1.5 or older."""
+    ws.insert_cols(1, 2)
+    for c, title in enumerate(HEADERS[:2], start=1):
+        cell = ws.cell(row=1, column=c, value=title)
+        cell.font = HEADER_FONT
+        cell.fill = HEADER_FILL
+    for column in "ABCDE":
+        ws.column_dimensions[column].number_format = "General"
+    _widths(ws, [14, 16, 90, 22, 45])
+
+
+def _upgrade_pdf_sheet(wb, old):
+    """A PDF sheet in the layout of the first 1.6 test build: same rows,
+    SAP moved to the front next to a new PG ID column."""
+    rows = list(old.iter_rows(min_row=2, max_col=7, values_only=True))
+    index = wb.sheetnames.index(old.title)
+    del wb[old.title]
+    new = _add_pdf_sheet(wb, index)
+    for r, (doc_type, language, sap, year, month, day, url) in enumerate(rows, start=2):
+        for c, value in enumerate([sap, None, doc_type, language, year, month, day, url], start=1):
+            if value is not None:
+                new.cell(row=r, column=c, value=value)
+
+
+def _add_howto_sheet(wb):
+    how = wb.create_sheet(HOWTO_SHEET)
     how.column_dimensions["A"].width = 110
     for line in [
-        "One row per image to place in 2_Image_Downloads. Only the 'List' sheet is read.",
+        "IMAGES sheet: one row per image to place in 2_Image_Downloads. "
+        "Click 'Download & rename' in the app.",
         "",
+        "SAP Code: the SAP code the image is for. PG ID: the product group of variants, "
+        "if any. Paste both columns from STEP.",
         "Source:   a web address (https://...) to download, or the name of a file "
         "you put in 0_Supplier_Downloads.",
-        "New name: the SAP name, e.g. 14731396 or 14731396_d1. The extension is not used: "
-        "the tool looks inside the file and gives it the right one (.jpg, .png, .webp, ...).",
+        "New name: empty for the main image (14731396), _d1, _d2 ... for the others "
+        "(14731396_d1). A full name such as 14731396_d1 works too. The extension is not "
+        "used: the tool looks inside the file and gives it the right one (.jpg, .png, ...).",
         "Result:   filled in by the tool. Leave it empty.",
         "",
-        "The same source may be on several rows, for several SAP codes.",
+        "VARIANTS: fill in the images only for ONE SAP code of a PG ID, one row per image. "
+        "Leave Source empty on the rows of the other SAP codes of that PG ID: they get "
+        "the same images under their own SAP code (fill down).",
         "",
-        "Examples:",
-        "  https://www.example.com/images/8900-0807-01_full.jpg     13169385_d1.jpg",
-        "  24-185_d0.jpg                                            14731396.jpg",
-        "  24-185_d0.jpg                                            14731385.jpg",
+        "Example:",
+        "  SAP Code   PG ID         Source                          New name",
+        "  17206778   PG_15155679   https://www.example.com/a.jpg",
+        "  17206778   PG_15155679   https://www.example.com/b.jpg   _d1",
+        "  17206767   PG_15155679                                   -> 17206767 and 17206767_d1",
+        "  17206803   PG_15155679                                   -> 17206803 and 17206803_d1",
+        "  7304303                  24-185_d0.jpg                   -> 7304303",
+        "",
+        "PDF sheet: one row per document to place in the PDF folder next to Images "
+        "(Assets_downloads\\PDF), in the folder of its type and language, e.g. "
+        "PDF\\Safety Data Sheet\\NL. Click 'Download PDFs' in the app.",
+        "",
+        "SAP Code, PG ID: as on the Images sheet, with the same fill down: the documents "
+        "of one SAP code go to every SAP code of its PG ID whose URL is empty.",
+        "Type:      the document type (dropdown):",
+        *(f"             {code:<5} {name}" for code, name in PDF_TYPE_NAMES.items()),
+        "Language:  " + ", ".join(PDF_LANGUAGES) + " (dropdown)",
+        "Year, Month, Day: the upload date, e.g. 2026  10  21",
+        "URL:       the web address of the PDF, or the name of a PDF you put in "
+        "0_Supplier_Downloads",
+        "DOC name:  shows the name the file will get, e.g. SDS_NLBX_14731396_2026-10-21.pdf. "
+        "Do not type in it.",
+        "Result:    filled in by the tool. Leave it empty.",
         "",
         "Afterwards, supplier files that were placed for every row move to "
         "0_Supplier_Downloads\\DONE. Empty the list before the next round.",
     ]:
         how.append([line])
+
+
+def images_sheet(wb):
+    for name in (IMAGES_SHEET, OLD_IMAGES_SHEET):
+        if name in wb.sheetnames:
+            return wb[name]
+    return wb.worksheets[0]
+
+
+def upgrade_list(path):
+    """Brings a list made by an older version up to date: 'List' becomes
+    'Images' with SAP Code and PG ID in front, the PDF sheet is added or gets
+    the current layout and document types, and How to is rewritten. Returns
+    True when the list had to change; False when it was current or is open
+    in Excel (then it is upgraded next time)."""
+    try:
+        wb = load_workbook(path)
+    except PermissionError:
+        return False
+    images = images_sheet(wb)
+    pdf = wb[PDF_SHEET] if PDF_SHEET in wb.sheetnames else None
+    images_current = images.title == IMAGES_SHEET and _headers_of(images)[:2] == HEADERS[:2]
+    pdf_current = pdf is not None and _headers_of(pdf)[:2] == PDF_HEADERS[:2]
+    types_current = pdf_current and any(
+        dv.formula1 == _type_dropdown() for dv in pdf.data_validations.dataValidation)
+    if images_current and types_current:
+        return False
+
+    images.title = IMAGES_SHEET
+    if _headers_of(images)[:1] == OLD_HEADERS[:1]:
+        _upgrade_images_sheet(images)
+    if pdf is None:
+        _add_pdf_sheet(wb)
+    elif not pdf_current:
+        _upgrade_pdf_sheet(wb, pdf)
+    elif not types_current:
+        _pdf_dropdowns(pdf)
+    if HOWTO_SHEET in wb.sheetnames:
+        del wb[HOWTO_SHEET]
+    _add_howto_sheet(wb)
+    try:
+        wb.save(path)
+    except PermissionError:
+        return False
+    return True
+
+
+def make_template(folders):
+    """Creates an empty list, or upgrades the one there is. Returns its path."""
+    path = list_path(folders)
+    if path.exists():
+        upgrade_list(path)
+        return path
+    folders.supplier.mkdir(parents=True, exist_ok=True)
+
+    wb = Workbook()
+    _add_images_sheet(wb, wb.active)
+    _add_pdf_sheet(wb)
+    _add_howto_sheet(wb)
     wb.save(path)
     return path
 
@@ -159,19 +372,81 @@ def _text(value):
     return str(value).strip()
 
 
+def read_rows(ws, names):
+    """[(row number, value per name...)] for every row with something in one
+    of these columns. Columns are found by their header, ignoring case, so
+    the order in the sheet does not matter; a missing column reads as empty."""
+    rows_iter = ws.iter_rows(values_only=True)
+    header = [_text(v).lower() for v in next(rows_iter, ())]
+    index = [header.index(n.lower()) if n.lower() in header else None for n in names]
+    rows = []
+    for number, row in enumerate(rows_iter, start=2):
+        values = tuple(row[i] if i is not None and i < len(row) else None for i in index)
+        if any(_text(v) for v in values):
+            rows.append((number, *values))
+    return rows
+
+
 def read_list(path):
-    """[(row number, source, new name)] for every row that is not empty."""
+    """[(row number, sap, pg id, source, new name)] as text, for every row of
+    the Images sheet that is not empty."""
     wb = load_workbook(path, read_only=True, data_only=True)
     try:
-        ws = wb["List"] if "List" in wb.sheetnames else wb.worksheets[0]
-        rows = []
-        for number, row in enumerate(ws.iter_rows(min_row=2, max_col=2, values_only=True), start=2):
-            source, new_name = (_text(v) for v in (tuple(row) + (None, None))[:2])
-            if source or new_name:
-                rows.append((number, source, new_name))
-        return rows
+        return [(number, *(_text(v) for v in values))
+                for number, *values in read_rows(images_sheet(wb), HEADERS[:4])]
     finally:
         wb.close()
+
+
+def image_stem(sap, new_name):
+    """The name an image gets, without extension. New name as typed, or the
+    SAP code with New name as its ending: empty -> 14731396, _d1 ->
+    14731396_d1."""
+    stem = target_stem(new_name) if new_name else ""
+    if sap and (not stem or stem.startswith("_")):
+        return sap + stem
+    return stem
+
+
+def variant_ending(sap, stem):
+    """What comes after the SAP code: '' for 17206778, '_d1' for
+    17206778_d1. None when the name does not start with a SAP code, so it
+    cannot be given to the other variants."""
+    if sap and stem.lower().startswith(sap.lower()):
+        return stem[len(sap):]
+    match = re.match(r"^\d+(.*)$", stem)
+    return match.group(1) if match else None
+
+
+def fill_down(rows, has_source, ending_of):
+    """The rows of one SAP code of a PG ID are copied to the other SAP codes
+    of that PG ID whose rows have no source: STEP keeps variants under one PG
+    ID, and they share their images and documents.
+
+    `rows` are (row number, sap, pg id, ...); `has_source(row)` says whether
+    a row brings a file; `ending_of(row)` gives what makes it distinct (the
+    _d1 of an image, the type and language of a document), or None. Returns
+    {lower-case pg id: [donor rows]}, one donor per ending, first row wins."""
+    donors = {}
+    for row in rows:
+        pg = row[2]
+        if not pg or not has_source(row):
+            continue
+        ending = ending_of(row)
+        group = donors.setdefault(pg.lower(), {})
+        if ending is not None and ending not in group:
+            group[ending] = row
+    return {pg: list(group.values()) for pg, group in donors.items() if group}
+
+
+def combine_results(entries):
+    """One Result cell for a row that placed several files (a variant that
+    got all images of its PG ID): failed when one failed."""
+    kinds = [kind for kind, _, _ in entries]
+    kind = "failed" if "failed" in kinds else "ok" if "ok" in kinds else "skipped"
+    if len(entries) == 1:
+        return kind, entries[0][1]
+    return kind, "; ".join(f"{name}: {text}" for _, text, name in entries)
 
 
 def is_url(source):
@@ -290,20 +565,25 @@ def existing_with_stem(directory, stem):
     return None
 
 
-def write_results(path, rows, results, log):
-    """Fills the Result column. When the list was opened in Excel in the
-    meantime it can be neither read nor saved, so a copy next to it gets the
-    rows and their results instead. Returns the path that holds the results."""
+def write_results(path, rows, results, log, sheet=images_sheet, column=5, headers=HEADERS):
+    """Fills the Result column of `sheet`. When the list was opened in Excel
+    in the meantime it can be neither read nor saved, so a copy next to it
+    gets the rows (row number, values...) and their results instead. Returns
+    the path that holds the results."""
     def fill(ws):
-        if ws.cell(row=1, column=3).value in (None, ""):
-            ws.cell(row=1, column=3, value="Result").font = HEADER_FONT
+        nonlocal column
+        headers_now = [h.lower() for h in _headers_of(ws)]
+        if "result" in headers_now:
+            column = headers_now.index("result") + 1
+        if ws.cell(row=1, column=column).value in (None, ""):
+            ws.cell(row=1, column=column, value="Result").font = HEADER_FONT
         for number, (kind, text) in results.items():
-            cell = ws.cell(row=number, column=3, value=text)
+            cell = ws.cell(row=number, column=column, value=text)
             cell.fill = {"ok": OK_FILL, "skipped": SKIP_FILL}.get(kind, FAIL_FILL)
 
     try:
         wb = load_workbook(path)
-        fill(wb["List"] if "List" in wb.sheetnames else wb.worksheets[0])
+        fill(sheet(wb))
         wb.save(path)
         return path
     except PermissionError:
@@ -311,18 +591,13 @@ def write_results(path, rows, results, log):
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "List"
-    ws.append(HEADERS)
-    for cell in ws[1]:
-        cell.font = HEADER_FONT
-        cell.fill = HEADER_FILL
-    for number, source, new_name in rows:
-        ws.cell(row=number, column=1, value=source)
-        ws.cell(row=number, column=2, value=new_name)
+    _header(ws, headers)
+    for number, *values in rows:
+        for c, value in enumerate(values, start=1):
+            ws.cell(row=number, column=c, value=value)
     fill(ws)
-    ws.column_dimensions["A"].width = 90
-    ws.column_dimensions["B"].width = 22
-    ws.column_dimensions["C"].width = 45
+    for c in range(1, len(headers) + 1):
+        ws.column_dimensions[chr(64 + c)].width = 90 if headers[c - 1] in ("Source", "URL") else 22
     copy = path.with_name(f"{path.stem}_result_{time.strftime('%Y%m%d_%H%M%S')}.xlsx")
     wb.save(copy)
     log(f"NOTE: {path.name} is open in Excel, so the results are in {copy.name}")
@@ -339,6 +614,7 @@ def prepare(folders, log=print):
             "Fill it in and try again.")
         return None
 
+    upgrade_list(path)
     try:
         rows = read_list(path)
     except PermissionError:
@@ -353,8 +629,26 @@ def prepare(folders, log=print):
     folders.downloads.mkdir(parents=True, exist_ok=True)
     log(f"{len(rows)} row(s) in {LIST_NAME}")
 
+    # Every image to place: (row number, source, stem, name as listed, PG ID,
+    # filled down). A variant row without source gets one job per image of
+    # its PG ID.
+    donors = fill_down(rows, has_source=lambda r: bool(r[3]),
+                       ending_of=lambda r: variant_ending(r[1], image_stem(r[1], r[4])))
+    jobs = []
+    filled = 0
+    for number, sap, pg, source, new_name in rows:
+        if not source and sap and pg and pg.lower() in donors:
+            for _, donor_sap, _, donor_source, donor_name in donors[pg.lower()]:
+                ending = variant_ending(donor_sap, image_stem(donor_sap, donor_name))
+                jobs.append((number, donor_source, sap + ending, "", pg, True))
+            filled += 1
+        else:
+            jobs.append((number, source, image_stem(sap, new_name), new_name, pg, False))
+    if filled:
+        log(f"{filled} variant row(s) get the images of their PG ID")
+
     stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None}
-    results = {}                 # row number -> (kind, text)
+    results = {}                 # row number -> [(kind, text, file name)]
     downloaded = {}              # url -> (temp file, error, used original)
     placed = {}                  # lower-case stem -> source that placed it this round
     rows_per_local = {}          # local file -> list of kinds of its rows
@@ -363,8 +657,8 @@ def prepare(folders, log=print):
     # the folder comes back read-only, so it could not be removed afterwards.
     temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_"))
 
-    def record(number, kind, text, local=None):
-        results[number] = (kind, text)
+    def record(number, name, kind, text, local=None):
+        results.setdefault(number, []).append((kind, text, name))
         if kind == "ok":
             stats["ok"] += 1
         elif kind == "skipped":
@@ -375,19 +669,19 @@ def prepare(folders, log=print):
             rows_per_local.setdefault(local, []).append(kind)
 
     try:
-        for number, source, new_name in rows:
+        for number, source, stem, new_name, pg, filled_down in jobs:
             label = f"row {number}"
             if not source:
-                record(number, "failed", "Failed: no source")
-                log(f"ERROR {label}: no source for {new_name}")
+                why = (f"no Source, and no row of {pg} has one" if pg else "no source")
+                record(number, stem, "failed", f"Failed: {why}")
+                log(f"ERROR {label}: {why}" + (f" for {stem}" if stem else ""))
                 continue
-            if not new_name:
-                record(number, "failed", "Failed: no new name")
-                log(f"ERROR {label}: no new name for {source}")
+            if not stem:
+                record(number, stem, "failed", "Failed: no SAP Code or New name")
+                log(f"ERROR {label}: no SAP Code or New name for {source}")
                 continue
-            stem = target_stem(new_name)
             if INVALID_NAME.search(stem):
-                record(number, "failed", "Failed: name contains \\ / : * ? \" < > |")
+                record(number, stem, "failed", "Failed: name contains \\ / : * ? \" < > |")
                 log(f"ERROR {label}: '{new_name}' is not a valid file name")
                 continue
 
@@ -395,15 +689,15 @@ def prepare(folders, log=print):
             # repeated row, from another source a conflict.
             if stem.lower() in placed:
                 if placed[stem.lower()] == source:
-                    record(number, "skipped", "Skipped: repeated row")
+                    record(number, stem, "skipped", "Skipped: repeated row")
                     log(f"DUPLICATE {label}: {source} -> {stem} is already on an earlier row")
                 else:
-                    record(number, "failed", f"Failed: {stem} already comes from {placed[stem.lower()]}")
+                    record(number, stem, "failed", f"Failed: {stem} already comes from {placed[stem.lower()]}")
                     log(f"ERROR {label}: {stem} is also given to {placed[stem.lower()]}")
                 continue
             existing = existing_with_stem(folders.downloads, stem)
             if existing is not None:
-                record(number, "skipped", f"Skipped: {existing.name} already exists")
+                record(number, stem, "skipped", f"Skipped: {existing.name} already exists")
                 log(f"NOTE {label}: {existing.name} is already in {folders.downloads.name}, not overwritten")
                 continue
 
@@ -416,21 +710,21 @@ def prepare(folders, log=print):
                     downloaded[source] = (None if error else temp, error, from_original)
                 temp, error, from_original = downloaded[source]
                 if error:
-                    record(number, "failed", f"Download failed: {error}")
+                    record(number, stem, "failed", f"Download failed: {error}")
                     log(f"ERROR {label}: download failed ({error}): {source}")
                     continue
                 origin = temp
             else:
                 local = find_local(folders, source)
                 if local is None:
-                    record(number, "failed", f"Not found in {folders.supplier.name}")
+                    record(number, stem, "failed", f"Not found in {folders.supplier.name}")
                     log(f"ERROR {label}: {source} not found in {folders.supplier.name}")
                     continue
                 origin = local
 
             ext, fmt = real_extension(origin)
             if ext is None:
-                record(number, "failed", f"Failed: {fmt}", local)
+                record(number, stem, "failed", f"Failed: {fmt}", local)
                 log(f"ERROR {label}: {source} - {fmt}, not placed")
                 continue
 
@@ -438,7 +732,7 @@ def prepare(folders, log=print):
             try:
                 shutil.copy2(origin, target)
             except Exception as e:
-                record(number, "failed", f"Failed: {e}", local)
+                record(number, stem, "failed", f"Failed: {e}", local)
                 log(f"ERROR {label}: cannot write {target.name}: {e}")
                 continue
             placed[stem.lower()] = source
@@ -449,8 +743,10 @@ def prepare(folders, log=print):
                 notes.append(f"is {fmt}, so {target.name}")
             if from_original:
                 notes.append("original instead of cache")
+            if filled_down:
+                notes.append(f"from {pg}")
             text = f"OK ({'; '.join(notes)})" if notes else "OK"
-            record(number, "ok", text, local)
+            record(number, stem, "ok", text, local)
             short = source if len(source) <= 60 else "…" + source[-59:]
             log(f"OK: {short} -> {target.name}" + (f"  ({'; '.join(notes)})" if notes else ""))
             if not ag.NAME_PATTERN.match(stem):
@@ -469,7 +765,8 @@ def prepare(folders, log=print):
             except Exception as e:
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
-    stats["result_file"] = write_results(path, rows, results, log)
+    stats["result_file"] = write_results(
+        path, rows, {n: combine_results(e) for n, e in results.items()}, log)
 
     log("")
     log(f"Done: {stats['ok']} placed in {folders.downloads.name}, "

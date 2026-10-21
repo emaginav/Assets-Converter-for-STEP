@@ -25,10 +25,17 @@ laptop does not allow this, ask your IT department.
    shows how many images are waiting at each stage.
 2. **Download & rename.** For supplier images that do not have SAP names
    yet. Click **Open list**: it opens `Rename_list.xlsx` in
-   `0_Supplier_Downloads`. Per row, fill in the **Source**, which is a web
-   address or the name of a file you put in `0_Supplier_Downloads`, and the
-   **New name**, the SAP name (`14731396` or `14731396_d1`). One source may be
-   on several rows, for several SAP codes. Save and close the list in Excel
+   `0_Supplier_Downloads`. Per row of the **Images** sheet, fill in the
+   **SAP Code** (and the **PG ID** for variants; both can be pasted from
+   STEP), the **Source**, which is a web address or the name of a file you
+   put in `0_Supplier_Downloads`, and the **New name**: empty for the main
+   image, `_d1`, `_d2`, ... for the others, or a full name such as
+   `14731396_d1`. One source may be on several rows, for several SAP codes.
+
+   **Variants:** fill in the images for one SAP code of a PG ID only and
+   leave **Source** empty on the rows of the other SAP codes of that PG ID.
+   They get the same images under their own SAP code (`17206778_d1` becomes
+   `17206767_d1`), and their **Result** says "from PG_…". Save and close the list in Excel
    (in a Teams folder Excel locks it), then click **Download & rename**.
    Every image lands in `2_Image_Downloads` under its SAP name, and the
    **Result** column says per row what happened.
@@ -46,6 +53,30 @@ laptop does not allow this, ask your IT department.
    there is skipped. Supplier files whose rows all succeeded move to
    `0_Supplier_Downloads\DONE`. Empty the list before the next round.
    Skip this step when your images already have SAP names.
+
+   **Documents** (safety data sheets, technical sheets, ...) go on the
+   **PDF** sheet of the same list, as on the 'Create DOC name' sheet of the
+   old `Supplier downloader.xlsm`: **SAP Code** and **PG ID** as on the
+   Images sheet, with the same fill down for variants, **Type** (the STEP code: DOC Declaration
+   Of Conformity, EPD Environmental Product Declaration, FC Food Contact,
+   FNIS Food Nutritional Info Sheet, GWP Global Warming Potential, GTC
+   Green Tree Certificate, IFU
+   Instruction for Use, PEF Product Environmental Footprint, SVHC REACH
+   Declaration for SVHC, SDS Safety Data Sheet, SC Size Charts, TS Technical
+   Sheet) and
+   **Language** (ENBX, FRBX, NLBX) from a dropdown, the
+   upload date as **Year**, **Month** and **Day**, and the **URL** (or the
+   name of a PDF in `0_Supplier_Downloads`). **DOC name** shows the name the
+   file will get, e.g. `SDS_NLBX_14731396_2026-10-21.pdf`; month and day
+   always get two digits. Click **Download PDFs**: the files land in the
+   `PDF` folder next to `Images` (`Assets_downloads\PDF`), in the folder of
+   their type and language, e.g. `PDF\Safety Data Sheet\NL`; the Result
+   column says which. Every person's PDF folder already has that structure;
+   a type or language folder that is missing is made. A download that is
+   not a PDF is not placed, and a name that is already there is skipped.
+   PDFs do not change the colour of step 2, which stays about the images.
+   A list made by an older version is updated by itself: its `List` sheet
+   becomes `Images` and the `PDF` sheet is added.
 3. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
    click **Convert images**. Everything becomes a .jpg with a white
    background. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
@@ -98,7 +129,8 @@ laptop does not allow this, ask your IT department.
 | File | What it does |
 |---|---|
 | `app.py` | The window. Runs the work in a background thread. |
-| `supplier_files.py` | Step 2: download and rename from `Rename_list.xlsx`. Replaces `RENAME.xlsm` and `Supplier downloader.xlsm`. |
+| `supplier_files.py` | Step 2: download and rename from `Rename_list.xlsx`. Replaces `RENAME.xlsm` and `Supplier downloader.xlsm`. Also the layout of the list. |
+| `supplier_pdfs.py` | Step 2, PDF sheet: download supplier documents and give them their STEP name. Replaces 'Create DOC name' in `Supplier downloader.xlsm`. |
 | `image_convert.py` | Conversion rules, ported from `convert_to_jpg.py`. |
 | `sap_code_report.py` | The Excel report, ported from the template's `sap_code_report.py`. |
 | `asset_guidelines.py` | The check against the Lyreco Asset Guidelines; only reports. |
@@ -135,6 +167,13 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.6** (2026-10-21): supplier PDFs. A new PDF sheet in `Rename_list.xlsx`
+  (as 'Create DOC name' in `Supplier downloader.xlsm`) and a **Download
+  PDFs** button in step 2; the files land in `Assets_downloads\PDF\<type>\<EN, FR or NL>`
+  as `TYPE_LANGUAGE_SAP_YYYY-MM-DD.pdf`. SAP Code and PG ID columns in front
+  of both sheets: a variant without source gets the images and documents of
+  its PG ID under its own SAP code (fill down). The list's `List` sheet is
+  now called `Images`; older lists are updated by themselves.
 - **1.5.2** (2026-10-21): steps 2 and 3 turn orange with a count such as
   "84/87" when only part of the rows or files succeeded, instead of staying
   blue. A dpi above 300 (such as 350) is no longer reported as a problem;
