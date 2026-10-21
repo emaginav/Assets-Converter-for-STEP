@@ -8,7 +8,7 @@ The rules, from "PDX Training - How to submit images via PDX" (page 6) and
   - JPG only                     -> the file must really be a JPEG; a .png
                                     renamed to .jpg is copied along as-is
   - 1500 to 3000 px on the longest side
-  - 300 dpi                      -> only a dpi that is in the file is judged
+  - at least 300 dpi             -> only a dpi that is in the file is judged
   - the product takes at least 90% of the picture (no blank space around it)
   - naming: SAPCODE.jpg, SAPCODE_d1.jpg, ... no space, dot or comma
 
@@ -23,7 +23,7 @@ eye" instead of being guessed at.
 dpi is only a number stored in the file; the pixels are the same whether it
 says 72 or 300, and the real quality rule is the pixel size above. So the
 tool never writes 300 into a file to make the check pass. A dpi that is in
-the file and is not 300 is reported; a file without one (webp, avif and most
+the file and is below 300 is reported (more, such as 350, is fine); a file without one (webp, avif and most
 downloads) shows "unknown" and is not counted as a problem. Pillow writes 1
 dpi into a TIFF that had no resolution, so 1 also counts as unknown.
 
@@ -40,7 +40,7 @@ from PIL import Image
 
 MIN_LONGEST_SIDE = 1500
 MAX_LONGEST_SIDE = 3000
-REQUIRED_DPI = 300
+MIN_DPI = 300
 MIN_PRODUCT_FILL = 0.90
 
 NAME_PATTERN = re.compile(r"^\d+(_d\d+)?$")
@@ -59,7 +59,7 @@ KINDS = {
     "large": f"larger than {MAX_LONGEST_SIDE} px",
     "fill": f"product fills less than {MIN_PRODUCT_FILL:.0%}",
     "name": "name not SAPCODE.jpg / SAPCODE_dN.jpg",
-    "dpi": f"with a dpi other than {REQUIRED_DPI}",
+    "dpi": f"with a dpi below {MIN_DPI}",
     "eye": "check by eye (background not white)",
 }
 
@@ -70,6 +70,7 @@ class Check:
     width: int = 0
     height: int = 0
     dpi: str = ""                   # "" when the file has no (real) dpi
+    lowest_dpi: int = 0             # the lower of x and y, 0 when unknown
     mode: str = ""
     fill: float | None = None       # None when it could not be measured
     problems: dict = field(default_factory=dict)   # kind -> message
@@ -79,14 +80,15 @@ class Check:
         return max(self.width, self.height)
 
 
-def _dpi_text(info):
+def _dpi(info):
+    """(text for the report, lowest of x and y), or ("", 0) when unknown."""
     dpi = info.get("dpi")
     if not dpi:
-        return ""
+        return "", 0
     x, y = (round(float(v)) for v in dpi)
     if x <= 1 and y <= 1:
-        return ""       # a placeholder, not a resolution anyone set
-    return str(x) if x == y else f"{x}x{y}"
+        return "", 0    # a placeholder, not a resolution anyone set
+    return (str(x) if x == y else f"{x}x{y}"), min(x, y)
 
 
 def _corners_white(grey):
@@ -133,7 +135,7 @@ def check_image(path):
             if img.format != "JPEG":
                 check.problems["format"] = f"is a {img.format} file named .jpg"
             check.width, check.height = img.size
-            check.dpi = _dpi_text(img.info)
+            check.dpi, check.lowest_dpi = _dpi(img.info)
             check.mode = img.mode
             if img.format == "JPEG":
                 # Decode at reduced size: far faster, and fill is a percentage.
@@ -148,8 +150,8 @@ def check_image(path):
     elif check.longest > MAX_LONGEST_SIDE:
         check.problems["large"] = f"{check.longest} px (max {MAX_LONGEST_SIDE})"
 
-    if check.dpi and check.dpi != str(REQUIRED_DPI):
-        check.problems["dpi"] = f"{check.dpi} dpi (needs {REQUIRED_DPI})"
+    if check.dpi and check.lowest_dpi < MIN_DPI:
+        check.problems["dpi"] = f"{check.dpi} dpi (min {MIN_DPI})"
 
     if check.fill is None:
         check.problems["eye"] = "background not white: product size not measured"

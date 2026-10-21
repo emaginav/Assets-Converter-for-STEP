@@ -406,7 +406,7 @@ NL = {
               "aan, hij meldt alleen:"),
         ("bullets", [
             "1500 tot 3000 px aan de langste zijde;",
-            "300 dpi (alleen als het bestand een dpi bevat, anders \"unknown\");",
+            "minstens 300 dpi (alleen als het bestand een dpi bevat, anders \"unknown\");",
             "het product vult minstens 90% van het beeld (op een niet-witte achtergrond: \"check by eye\");",
             "een echte JPEG;",
             "een naam als " + code("123456.jpg") + " of " + code("123456_d1.jpg") + ".",
@@ -656,7 +656,7 @@ EN = {
               "it only reports:"),
         ("bullets", [
             "1500 to 3000 px on the longest side;",
-            "300 dpi (only when the file contains a dpi, otherwise \"unknown\");",
+            "at least 300 dpi (only when the file contains a dpi, otherwise \"unknown\");",
             "the product fills at least 90% of the picture (on a background that is not white: "
             "\"check by eye\");",
             "a real JPEG;",

@@ -55,7 +55,7 @@ laptop does not allow this, ask your IT department.
    images are missing (in red).
 
    Every converted image is also checked against the Lyreco Asset
-   Guidelines: 1500 to 3000 px on the longest side, 300 dpi, the product
+   Guidelines: 1500 to 3000 px on the longest side, at least 300 dpi, the product
    filling at least 90% of the picture, a real JPEG, and a name like
    `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
    the messages and in a warning at the end. The report's **Warnings** sheet
@@ -135,6 +135,10 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.5.2** (2026-10-21): steps 2 and 3 turn orange with a count such as
+  "84/87" when only part of the rows or files succeeded, instead of staying
+  blue. A dpi above 300 (such as 350) is no longer reported as a problem;
+  only a dpi below 300 is.
 - **1.5.1** (2026-10-21): a URL that answers with an HTTP error is tried once
   more with Windows' own download function, as the old Supplier downloader
   macro did. Sites with bot protection, such as ansell.com, refused the tool

@@ -140,6 +140,8 @@ class App(tk.Tk):
                     font=(f, 12, "bold"))
         s.configure("StepDone.TLabel", background=c["surface"], foreground=c["success"],
                     font=(f, 12, "bold"))
+        s.configure("StepPartial.TLabel", background=c["surface"], foreground=c["warning_text"],
+                    font=(f, 12, "bold"))
         s.configure("Muted.TLabel", background=c["surface"], foreground=c["muted"],
                     font=(f, 9))
         s.configure("Status.TLabel", background=c["surface"], foreground=c["ink"],
@@ -404,11 +406,14 @@ class App(tk.Tk):
         self._step_done("1")
         self._refresh()
 
-    def _step_done(self, step):
-        """Turns a step's title green with a tick, and the steps after it back
+    def _step_done(self, step, partial=None):
+        """Turns a step's title green with a tick, or orange with a count such
+        as '84/87' when only part of it succeeded, and the steps after it back
         to blue: running step 3 again starts a new round for steps 4 and 5."""
         for number, (label, text) in self.step_titles.items():
-            if number == step:
+            if number == step and partial:
+                label.configure(text=f"{text}   {partial}", style="StepPartial.TLabel")
+            elif number == step:
                 label.configure(text=f"{text}   ✓", style="StepDone.TLabel")
             elif number > step:
                 label.configure(text=text, style="Step.TLabel")
@@ -470,10 +475,19 @@ class App(tk.Tk):
 
     # ── running work ──────────────────────────────────────────────────
 
+    @staticmethod
+    def _outcome(good, failed):
+        """`done` for _run: True when nothing failed, a count such as '84/87'
+        when part of it did, False when nothing succeeded."""
+        if not failed:
+            return True
+        return f"{good}/{good + failed}" if good else False
+
     def _run(self, title, work, step):
         """Runs `work()` in a background thread. `work` returns (result, done):
         result is an optional (kind, message) tuple to show in a dialog when
-        it is finished, done says whether `step` turns green."""
+        it is finished; done is True (`step` turns green), a count such as
+        '84/87' (orange, partly done) or False (stays as it is)."""
         if self.busy:
             return
         self.busy = True
@@ -489,14 +503,14 @@ class App(tk.Tk):
                 self.log(f"ERROR: {e}")
                 self.log(traceback.format_exc())
                 result = ("error", f"Something went wrong:\n\n{e}\n\nSee the messages for details.")
-            self.after(0, lambda: self._finish(result, step if done else None))
+            self.after(0, lambda: self._finish(result, step, done))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _finish(self, result, done_step):
+    def _finish(self, result, step, done):
         self.busy = False
-        if done_step:
-            self._step_done(done_step)
+        if done:
+            self._step_done(step, partial=done if isinstance(done, str) else None)
         self._refresh()
         if result:
             kind, message = result
@@ -520,7 +534,8 @@ class App(tk.Tk):
             if stats["failed"]:
                 return ("warn", f"{len(stats['failed'])} row(s) failed and "
                                 f"{stats['ok']} image(s) were placed in 2_Image_Downloads.\n\n"
-                                f"The Result column in {stats['result_file'].name} says why."), False
+                                f"The Result column in {stats['result_file'].name} says why."), \
+                    self._outcome(stats["ok"] + stats["skipped"], len(stats["failed"]))
             return ("info", f"{stats['ok']} image(s) placed in 2_Image_Downloads"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
                             + ".\n\nNext: step 3, Convert images."), True
@@ -551,8 +566,10 @@ class App(tk.Tk):
                 warnings.append(f"{flagged} image(s) do not meet the Lyreco Asset Guidelines. "
                                 "Click 'Open report' and see the 'Guidelines' sheet.")
             # Images that break the guidelines are converted all the same, so
-            # only files that could not be converted keep the step blue.
-            done = not stats["failed"]
+            # only files that could not be converted count as failed.
+            good = (sum(stats["converted"].values()) + stats["copied_jpg"]
+                    + stats["skipped_duplicate"])
+            done = self._outcome(good, len(stats["failed"]))
             if warnings:
                 return ("warn", "\n\n".join(warnings)), done
             return None, done
