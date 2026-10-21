@@ -135,6 +135,10 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.5.1** (2026-10-21): a URL that answers with an HTTP error is tried once
+  more with Windows' own download function, as the old Supplier downloader
+  macro did. Sites with bot protection, such as ansell.com, refused the tool
+  with HTTP 403.
 - **1.5** (2026-10-20): a step's title turns green with a tick once it has
   been carried out, and the steps after it turn blue again. Step 5 only turns
   green when every zip has been moved to DONE.

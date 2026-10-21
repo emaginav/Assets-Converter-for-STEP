@@ -26,6 +26,10 @@ copy, so the original without the cache part is tried first; only when that
 fails is the URL from the list used. Other URLs, including anything after a
 "?", are used exactly as listed: what such parameters do differs per site.
 
+A URL that answers with an HTTP error is tried once more with Windows' own
+download function, as the old Supplier downloader macro did: some sites'
+bot protection refuses Python but not Windows.
+
 Nothing in 2_Image_Downloads/ is overwritten: a SAP name that is already
 there, with any image extension, is skipped. Supplier files whose rows all
 succeeded move to 0_Supplier_Downloads/DONE/ afterwards.
@@ -34,6 +38,7 @@ succeeded move to 0_Supplier_Downloads/DONE/ afterwards.
 import re
 import shutil
 import socket
+import sys
 import tempfile
 import time
 import urllib.error
@@ -193,6 +198,20 @@ def real_extension(path):
     return ext, fmt
 
 
+def download_with_windows(url, part):
+    """Downloads with URLDownloadToFile, the function the old Supplier
+    downloader macro used. Bot protection such as Imperva (ansell.com) refuses
+    Python with a 403 but lets Windows' own download stack through. Returns
+    True when a file came."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    # The download runs in the app's worker thread, where COM is not set up yet.
+    ctypes.windll.ole32.CoInitializeEx(None, 2)  # COINIT_APARTMENTTHREADED
+    result = ctypes.windll.urlmon.URLDownloadToFileW(None, url, str(part), 0, None)
+    return result == 0 and part.exists() and part.stat().st_size > 0
+
+
 def download(url, target):
     """Downloads to `target` via a .part file, so a broken download never
     leaves a half file under the real name. Returns None or an error text."""
@@ -208,6 +227,13 @@ def download(url, target):
         return None
     except urllib.error.HTTPError as e:
         error = f"HTTP {e.code}"
+        part.unlink(missing_ok=True)
+        try:
+            if download_with_windows(url, part):
+                part.replace(target)
+                return None
+        except Exception:
+            pass  # report the original HTTP error, that one says more
     except urllib.error.URLError as e:
         if isinstance(e.reason, socket.gaierror):
             error = "website not found"
