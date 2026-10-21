@@ -177,6 +177,13 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.7.2** (2026-10-21): fill down works as in Excel: a variant gets the
+  source rows of its PG ID just above it, so a block of NL documents with
+  its variants, then a block of FR documents with the same variants, gives
+  each variant one NL and one FR document (before, the first block got all
+  of them and the others said "repeated row"). A variant above all source
+  rows still gets everything. Result says where a copy comes from in one
+  short line: "OK (PDF\Technical Sheet\FR; from 20570139, PG_23029680)".
 - **1.7.1** (2026-10-21): images larger than 3000 px on their longest side
   are scaled down to 3000 px during conversion, instead of only being
   reported. A .jpg that is too large is re-encoded instead of copied.

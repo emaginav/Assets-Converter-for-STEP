@@ -133,20 +133,21 @@ def prepare_pdfs(folders, log=print):
     log(f"{len(rows)} row(s) in the {sf.PDF_SHEET} sheet")
 
     # Every document to place: (row number, sap, type, language, year, month,
-    # day, url, PG ID, filled down). A variant row without URL gets each
-    # document of its PG ID under its own SAP code: one per type and language.
+    # day, url, PG ID, SAP code it was filled down from or None). A variant
+    # row without URL gets the documents of the rows of its PG ID just above
+    # it, under its own SAP code (see supplier_files.fill_down).
     donors = sf.fill_down(
         rows, has_source=lambda r: bool(r[8]),
         ending_of=lambda r: (sf._text(r[3]).upper(), sf._text(r[4]).upper()))
     jobs = []
     filled = 0
     for number, sap, pg, doc_type, language, year, month, day, url in rows:
-        if not url and sap and pg and pg.lower() in donors:
-            for donor in donors[pg.lower()]:
-                jobs.append((number, sap, *donor[3:9], pg, True))
+        if not url and number in donors:
+            for donor in donors[number]:
+                jobs.append((number, sap, *donor[3:9], pg, donor[1]))
             filled += 1
         else:
-            jobs.append((number, sap, doc_type, language, year, month, day, url, pg, False))
+            jobs.append((number, sap, doc_type, language, year, month, day, url, pg, None))
     if filled:
         log(f"{filled} variant row(s) get the documents of their PG ID")
 
@@ -238,7 +239,8 @@ def prepare_pdfs(folders, log=print):
                 log(f"ERROR {label}: cannot write {name}: {e}")
                 continue
             placed[name.lower()] = source
-            record(number, name, "ok", f"OK ({where}" + (f"; from {pg})" if filled_down else ")"), local)
+            record(number, name, "ok",
+                   f"OK ({where}" + (f"; from {filled_down}, {pg})" if filled_down else ")"), local)
             short = source if len(source) <= 60 else "…" + source[-59:]
             log(f"OK: {short} -> {where}\\{name}")
     finally:

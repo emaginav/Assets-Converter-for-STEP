@@ -8,8 +8,8 @@ Without a folder the PDFs land in manual\output. The version number comes
 from version.py, so after a release only the text needs checking: rebuild,
 read it through, and copy the PDFs to the Handleiding_Collect_Assets folder.
 
-app.png is a screenshot of the window (steps 1 to 3). Replace it when the
-window changes.
+app.png is a screenshot of the window (steps 1 to 3 and the messages). Replace
+it when the window changes; its size is read from the file.
 """
 import sys
 from pathlib import Path
@@ -19,6 +19,7 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (Image, KeepTogether, ListFlowable, ListItem, PageBreak,
@@ -48,10 +49,18 @@ BORDER = colors.HexColor("#e0e8f0")
 TIP_BG = colors.HexColor("#f1f7e4")
 WARN_BG = colors.HexColor("#fff4e5")
 WARN = colors.HexColor("#a63a00")
+# Excel's own look, for the examples of the list.
+XL_HEAD = colors.HexColor("#d9d9d9")
+XL_INDEX = colors.HexColor("#f3f3f3")
+XL_GRID = colors.HexColor("#c8c8c8")
+XL_OK = colors.HexColor("#e2efda")
+XL_SKIP = colors.HexColor("#fff2cc")
+XL_FAIL = colors.HexColor("#f8cbad")
 
 S = {
     "title": ParagraphStyle("title", fontName="Segoe-Bold", fontSize=26, leading=31, textColor=BLUE),
     "subtitle": ParagraphStyle("subtitle", fontName="Segoe", fontSize=13, leading=18, textColor=MUTED),
+    "caption": ParagraphStyle("caption", fontName="Segoe", fontSize=9, leading=12.5, textColor=MUTED),
     "h1": ParagraphStyle("h1", fontName="Segoe-Bold", fontSize=16, leading=21, textColor=BLUE,
                          spaceBefore=14, spaceAfter=6),
     "h2": ParagraphStyle("h2", fontName="Segoe-Bold", fontSize=12, leading=16, textColor=BLUE,
@@ -60,6 +69,10 @@ S = {
                         spaceAfter=5, alignment=TA_LEFT),
     "cell": ParagraphStyle("cell", fontName="Segoe", fontSize=9, leading=12.5, textColor=TEXT),
     "cellb": ParagraphStyle("cellb", fontName="Segoe-Bold", fontSize=9, leading=12.5, textColor=BLUE),
+    "xl": ParagraphStyle("xl", fontName="Segoe", fontSize=8, leading=10.5, textColor=colors.black),
+    "xlb": ParagraphStyle("xlb", fontName="Segoe-Bold", fontSize=8, leading=10.5, textColor=colors.black),
+    "xli": ParagraphStyle("xli", fontName="Segoe", fontSize=7.5, leading=10.5, textColor=MUTED,
+                          alignment=1),
     "box": ParagraphStyle("box", fontName="Segoe", fontSize=9.5, leading=13.5, textColor=TEXT),
     "toc": ParagraphStyle("toc", fontName="Segoe", fontSize=10.5, leading=17, textColor=TEXT),
 }
@@ -68,6 +81,12 @@ S = {
 def code(text):
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return f'<font name="Consolas" size="9">{text}</font>'
+
+
+def xcode(text):
+    """code() for the example sheets, whose cells use a smaller font."""
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return f'<font name="Consolas" size="7.5">{text}</font>'
 
 
 def p(text, style="p"):
@@ -113,6 +132,32 @@ def table(rows, widths, header=True):
     return KeepTogether([t, Spacer(1, 8)]) if len(rows) < 9 else t
 
 
+def sheet(rows, widths, caption=None, results=None):
+    """An example of the Excel list, drawn the way Excel shows it: column
+    letters on top, row numbers on the left, the header row in grey.
+    `results` colours the last column per data row: ok, skip or fail."""
+    letters = [""] + [chr(65 + i) for i in range(len(widths))]
+    data = [[p(c, "xli") for c in letters]]
+    for r, row in enumerate(rows, start=1):
+        style = "xlb" if r == 1 else "xl"
+        data.append([p(str(r), "xli")] + [p(c, style) for c in row])
+    t = Table(data, colWidths=[7 * mm] + [w * mm for w in widths])
+    style = [("GRID", (0, 0), (-1, -1), 0.4, XL_GRID), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+             ("BACKGROUND", (0, 0), (-1, 0), XL_INDEX), ("BACKGROUND", (0, 0), (0, -1), XL_INDEX),
+             ("BACKGROUND", (1, 1), (-1, 1), XL_HEAD),
+             ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+             ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3)]
+    for r, kind in enumerate(results or [], start=2):
+        if kind:
+            style.append(("BACKGROUND", (-1, r), (-1, r),
+                          {"ok": XL_OK, "skip": XL_SKIP, "fail": XL_FAIL}[kind]))
+    t.setStyle(TableStyle(style))
+    parts = [Spacer(1, 2), t]
+    if caption:
+        parts += [Spacer(1, 3), p(caption, "caption")]
+    return KeepTogether(parts + [Spacer(1, 8)])
+
+
 def box(title, text, kind="tip"):
     bg, fg = (TIP_BG, colors.HexColor("#2e7d32")) if kind == "tip" else (WARN_BG, WARN)
     content = [Paragraph(f'<font name="Segoe-Bold" color="#{fg.hexval()[2:]}">{title}</font>', S["box"]),
@@ -147,6 +192,16 @@ def page_frame(footer):
     return draw
 
 
+def tree(lines):
+    text = "<br/>".join("&nbsp;" * (4 * depth) + code(t) for depth, t in lines)
+    t = Table([[Paragraph(text, S["box"])]], colWidths=[170 * mm])
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                           ("TOPPADDING", (0, 0), (-1, -1), 7),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
+    return KeepTogether([t, Spacer(1, 8)])
+
+
 def build(path, T):
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=22 * mm, bottomMargin=18 * mm, title=T["doc_title"],
@@ -171,21 +226,18 @@ def build(path, T):
             story.append(bullets(block[1], numbered=True))
         elif kind == "table":
             story.append(table(block[1], block[2]))
+        elif kind == "sheet":
+            story.append(sheet(*block[1:]))
         elif kind == "tip":
             story.append(box(block[1], block[2], "tip"))
         elif kind == "warn":
             story.append(box(block[1], block[2], "warn"))
         elif kind == "tree":
-            lines = "<br/>".join("&nbsp;" * (4 * depth) + code(t) for depth, t in block[1])
-            t = Table([[Paragraph(lines, S["box"])]], colWidths=[170 * mm])
-            t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT),
-                                   ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                                   ("TOPPADDING", (0, 0), (-1, -1), 7),
-                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
-            story += [t, Spacer(1, 8)]
+            story.append(tree(block[1]))
         elif kind == "img":
-            img = Image(str(SHOT), width=150 * mm, height=150 * mm * 648 / 900)
-            story.append(KeepTogether([Spacer(1, 4), img, Spacer(1, 3), p(block[1], "subtitle"),
+            w, h = ImageReader(str(SHOT)).getSize()
+            img = Image(str(SHOT), width=140 * mm, height=140 * mm * h / w)
+            story.append(KeepTogether([Spacer(1, 4), img, Spacer(1, 3), p(block[1], "caption"),
                                        Spacer(1, 6)]))
         elif kind == "pagebreak":
             story.append(PageBreak())
@@ -200,58 +252,174 @@ def build(path, T):
 
 TOOLS = r"PRODUCT CONTENT\___TOOLS\Image Converter for STEP"
 EXE = f"Image_Converter_for_STEP_v{V}.exe"
+LIST = "Rename_list.xlsx"
+
+# The document types, as in the STEP naming convention, with the folder each
+# goes to in Assets_downloads\PDF (supplier_files.PDF_FOLDERS).
+DOC_TYPES = [
+    ("DOC", "Declaration Of Conformity (EC attest)", "Declaration Of Conformity"),
+    ("EPD", "Environmental Product Declaration", "Environmental Product Declaration"),
+    ("FC", "Food Contact", "Food Contact"),
+    ("FNIS", "Food Nutritional Info Sheet", "Food Nutrition Info Sheet"),
+    ("GWP", "Global Warming Potential", "Global Warming Potential"),
+    ("GTC", "Green Tree Certificate", "Green Tree Certificate"),
+    ("IFU", "Instruction for Use", "Instruction for Use"),
+    ("PEF", "Product Environmental Footprint", "Product Environmental Footprint"),
+    ("SVHC", "REACH Declaration for SVHC", "Reach SVHC"),
+    ("SDS", "Safety Data Sheet", "Safety Data Sheet"),
+    ("SC", "Size Charts", "Size Chart"),
+    ("TS", "Technical Sheet", "Technical Sheet"),
+]
+
+FRISTADS = "https://www.fristads.com/…/115699-545_f545_"
+
+# Example sheets, shared by both languages: only file names and codes.
+IMAGES_HEAD = ["SAP Code", "PG ID", "Image number", "Source", "New name", "Result"]
+IMAGES_W = [16, 21, 17, 52, 19, 45]
+PDF_HEAD = ["SAP Code", "PG ID", "Type", "Language", "Year", "Month", "Day", "URL", "DOC name", "Result"]
+PDF_W = [16, 19, 9, 16, 9, 12, 8, 16, 30, 28]
+
+
+def images_simple(ok_texts):
+    return [IMAGES_HEAD,
+             ["13169385", "", "1", xcode("https://zollwebstore.com/…/cache/…/8900-0807-01_full.jpg"), "",
+              ok_texts[0]],
+             ["14731396", "", "0", xcode("24-185_d0.jpg"), "", "OK"],
+             ["14731385", "", "0", xcode("24-185_d0.jpg"), "", "OK"],
+             ["17974475", "", "", xcode("https://www.example.com/cabinet.png"), xcode("17974475_d2"),
+              ok_texts[1]],
+             ["7304303", "", "0", xcode("https://www.edge-safety.eu/…/V20-WINX.jpg"), "",
+              ok_texts[2]]]
+
+
+def images_variants(from_text, missing_text):
+    return [IMAGES_HEAD,
+             ["20570139", "PG_23029680", "0", xcode(FRISTADS + "front_01.psd"), "", "OK"],
+             ["20570139", "PG_23029680", "1", xcode(FRISTADS + "back_01.psd"), "", "OK"],
+             ["20570139", "PG_23029680", "2", xcode(FRISTADS + "close-up_01.psd"), "", "OK"],
+             ["20570128", "PG_23029680", "", "", "", from_text],
+             ["20570117", "PG_23029680", "", "", "", from_text],
+             ["7304303", "", "0", xcode("24-185_d0.jpg"), "", "OK"],
+             ["21408672", "PG_25380301", "", "", "", missing_text]]
+
+
+def pdf_example(from_text):
+    return [PDF_HEAD,
+             ["14731396", "", "SDS", "NLBX", "2026", "10", "21", xcode("https://…/sds_nl.pdf"),
+              xcode("SDS_NLBX_14731396_2026-10-21.pdf"), "OK (PDF\\Safety Data Sheet\\NL)"],
+             ["17206778", "PG_15155679", "TS", "ENBX", "2026", "10", "21", xcode("ts_en.pdf"),
+              xcode("TS_ENBX_17206778_2026-10-21.pdf"), "OK (PDF\\Technical Sheet\\EN)"],
+             ["17206767", "PG_15155679", "", "", "", "", "", "", "", from_text]]
+
+
+def pdf_blocks():
+    """One block per language, as people fill it in: the row with the URL,
+    then the variants below it."""
+    url = "https://…="
+    rows = [PDF_HEAD]
+    for lang, part in [("NLBX", "nl-NL"), ("FRBX", "fr-FR")]:
+        folder = "\\" + lang[:2]
+        rows.append(["20570139", "PG_23029680", "TS", lang, "2026", "10", "21", xcode(url + part),
+                     xcode(f"TS_{lang}_20570139_2026-10-21.pdf"),
+                     f"OK (PDF\\Technical Sheet{folder})"])
+        for sap in ("20570128", "20570117"):
+            rows.append([sap, "PG_23029680", "", "", "", "", "", "", "",
+                         f"OK (…{folder}; from 20570139, PG_23029680)"])
+    return rows
+
 
 # ─────────────────────────────────────────────────────────────── Nederlands
 NL = {
     "doc_title": "Handleiding Image Converter for STEP",
-    "subtitle": f"Versie {V} · Productafbeeldingen klaarmaken voor STEP, van leverancierslink tot zip",
+    "subtitle": f"Versie {V} · Productafbeeldingen en documenten klaarmaken voor STEP, "
+                "van leverancierslink tot zip",
     "footer": f"Lyreco Benelux · Product Content · Handleiding Image Converter for STEP {V}",
     "toc_head": "Inhoud",
     "toc": ["Wat doet de tool?", "Wat heb je nodig?", "Je mappen", "De eerste keer starten",
             "Werken op je eigen harde schijf (aanbevolen)", "Stap voor stap: één ronde",
+            "Werken met de Excel-lijst", "Varianten met een PG ID", "Documenten (PDF)",
             "Het rapport en de Asset Guidelines", "Problemen oplossen", "Goed om te weten"],
     "body": [
         ("h1", "1  Wat doet de tool?"),
-        ("p", "Image Converter for STEP is een klein Windows-programma dat productafbeeldingen klaarmaakt "
-              "voor upload naar STEP. Je hebt geen Python of installatie nodig: het is één bestand dat je "
-              "dubbelklikt. Je klikt de stappen van boven naar onder af:"),
+        ("p", "Image Converter for STEP is een klein Windows-programma dat productafbeeldingen en "
+              "leveranciersdocumenten klaarmaakt voor STEP. Je hebt geen Python of installatie nodig: het is "
+              "één bestand dat je dubbelklikt. Je klikt de stappen van boven naar onder af:"),
         ("table", [["Stap", "Wat gebeurt er?"],
                    ["1  Kies je map", "Je kiest je eigen persoonsmap. De tool onthoudt die voor de volgende keer."],
-                   ["2  Download & rename", "Afbeeldingen van leveranciers (via een link of als bestand) krijgen "
-                    "hun SAP-naam en komen in " + code("2_Image_Downloads") + "."],
-                   ["3  Convert images", "Alles wordt een .jpg met witte achtergrond, gecontroleerd tegen de "
-                    "Lyreco Asset Guidelines, met een Excel-rapport."],
+                   ["2  Download & rename", "Je vult één Excel-lijst in. De tool haalt de afbeeldingen op (via een "
+                    "link of als bestand), geeft ze hun SAP-naam en zet ze in " + code("2_Image_Downloads")
+                    + ". Varianten met dezelfde PG ID krijgen automatisch dezelfde beelden. Met <b>Download "
+                    "PDFs</b> doe je hetzelfde voor documenten."],
+                   ["3  Convert images", "Alles wordt een .jpg met witte achtergrond, verkleind tot maximaal "
+                    "3000 px, gecontroleerd tegen de Lyreco Asset Guidelines, met een Excel-rapport."],
                    ["4  Make zip files", "De afbeeldingen worden gebundeld in zip-bestanden van maximaal 400 stuks."],
                    ["5  After uploading", "Zips die je in STEP hebt opgeladen, vink je af. Ze gaan naar "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "De Image Converter met de eerste drie stappen. Stap 4 en 5 staan eronder."),
-        ("p", "Stap 2 vervangt de Excel-macro's <b>RENAME.xlsm</b> en <b>Supplier downloader.xlsm</b>. "
-              "Je hoeft geen paden meer te kopiëren en plakken: de tool kent je map al."),
+        ("img", "De Image Converter met stap 1 tot 3 en de meldingen onderaan. Stap 4 en 5 staan eronder; "
+                "met het muiswiel of de schuifbalk scrol je ernaartoe."),
+        ("h2", "Wat betekenen de kleuren?"),
+        ("table", [["Titel van de stap", "Betekenis"],
+                   ["<font color='#2d2e87'><b>Blauw</b></font>", "Nog te doen in deze ronde."],
+                   ["<font color='#2e7d32'><b>Groen met een vinkje</b></font>", "Gelukt."],
+                   ["<font color='#a63a00'><b>Oranje met een teller, bv. 84/87</b></font>",
+                    "Deels gelukt: 84 van de 87 rijen of bestanden. Je kunt verder; de rest staat in de "
+                    "meldingen en in de kolom Result."]], [62, 108]),
+        ("p", "Voer je een stap opnieuw uit, dan worden de stappen erna weer blauw: je begint een nieuwe ronde. "
+              "Stap 5 wordt pas groen als alle zips naar DONE verplaatst zijn."),
+        ("p", "Stap 2 vervangt de Excel-macro's <b>RENAME.xlsm</b> en <b>Supplier downloader.xlsm</b>, met "
+              "de tabbladen 'Create IMG name' en 'Create DOC name'. Je hoeft geen paden meer te kopiëren en "
+              "geen formules meer te slepen: de tool kent je map en maakt de namen zelf."),
 
         ("h1", "2  Wat heb je nodig?"),
         ("bullets", [
             f"<b>Het programma</b>: {code(EXE)} in {code(TOOLS)}. Gebruik altijd het hoogste versienummer.",
             "<b>Je persoonsmap</b> in PRODUCT CONTENT, bijvoorbeeld " + code(r"PRODUCT CONTENT\Jan Peeters")
-            + ", met daarin " + code(r"Assets_downloads\Images") + ".",
+            + ", met daarin " + code(r"Assets_downloads\Images") + " en " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, voor de lijst in stap 2 en het rapport in stap 3.",
+            "<b>Een export uit STEP</b> met de kolommen SAP Code en PG ID, als je met varianten werkt.",
             "<b>Internet</b>, alleen voor het downloaden via links in stap 2. Al de rest werkt ook offline.",
         ]),
 
         ("h1", "3  Je mappen"),
-        ("p", "Iedereen heeft dezelfde mappen in " + code(r"<jouw naam>\Assets_downloads\Images") + ". "
-              "Ontbreekt er een map, dan maakt de tool ze zelf aan."),
+        ("p", "Iedereen heeft dezelfde mappen in " + code(r"<jouw naam>\Assets_downloads") + ". Ontbreekt er "
+              "een map, dan maakt de tool ze zelf aan."),
+        ("tree", [(0, r"Jan Peeters\Assets_downloads"), (1, "Images"),
+                  (2, "0_Supplier_Downloads      Rename_list.xlsx en leveranciersbestanden"),
+                  (3, "DONE                    verwerkte leveranciersbestanden"),
+                  (2, "2_Image_Downloads         afbeeldingen met hun SAP-naam"),
+                  (2, "1_Converted_images        .jpg's van de huidige ronde"),
+                  (2, "3_ZIP_uploads_STEP        zips om op te laden"),
+                  (3, "DONE                    opgeladen zips"),
+                  (2, "4_Converted_Done          originelen (back-up)"),
+                  (2, "5_Uploaded                archief van alles wat gezipt is"),
+                  (1, "PDF"), (2, "Safety Data Sheet"), (3, "EN    FR    NL"),
+                  (2, "Technical Sheet   …   (een map per documenttype)")]),
         ("table", [["Map", "Waarvoor?"],
                    [code("0_Supplier_Downloads"), "Leveranciersbestanden met hun eigen naam, en de lijst "
-                    + code("Rename_list.xlsx") + ". Na stap 2 gaan verwerkte bestanden naar " + code("DONE") + "."],
-                   [code("2_Image_Downloads"), "Afbeeldingen met hun SAP-naam, klaar om te converteren."],
+                    + code(LIST) + ". Na stap 2 gaan verwerkte bestanden naar " + code("DONE") + "."],
+                   [code("2_Image_Downloads"), "Afbeeldingen met hun SAP-naam, in hun eigen formaat (.png, "
+                    ".psd …), klaar om te converteren."],
                    [code("1_Converted_images"), "De .jpg's van de huidige ronde, tussen stap 3 en stap 4. "
                     "Hier kun je nog ingrijpen voor je zipt."],
                    [code("3_ZIP_uploads_STEP"), "De zips om op te laden in STEP. Opgeladen zips gaan naar "
                     + code("DONE") + "."],
-                   [code("4_Converted_Done"), "Back-up van de originele bestanden na het converteren."],
-                   [code("5_Uploaded"), "Archief van alle .jpg's die al gezipt zijn."]], [50, 120]),
+                   [code("4_Converted_Done"), "Back-up van de originele bestanden na het converteren, op ware "
+                    "grootte."],
+                   [code("5_Uploaded"), "Archief van alle .jpg's die al gezipt zijn."],
+                   [code(r"..\PDF"), "Naast " + code("Images") + ": de hernoemde documenten, per type en taal "
+                    "(zie hoofdstuk 9)."]], [50, 120]),
         ("p", "De nummering volgt de oorspronkelijke mappenstructuur, niet de volgorde van werken: "
               "je werkt 0 → 2 → 1 → 3, en 4 en 5 zijn archief."),
+        ("h2", "De weg van één afbeelding"),
+        ("table", [["Na stap", "Waar staat het?"],
+                   ["2  Download & rename", code(r"2_Image_Downloads\20570139.psd") + ": het origineel met zijn "
+                    "SAP-naam."],
+                   ["3  Convert images", code(r"1_Converted_images\20570139.jpg") + " (maximaal 3000 px). Het "
+                    "origineel gaat naar " + code("4_Converted_Done") + "."],
+                   ["4  Make zip files", "In een zip in " + code("3_ZIP_uploads_STEP") + "; de .jpg gaat naar "
+                    + code("5_Uploaded") + "."],
+                   ["5  After uploading", "De zip gaat naar " + code(r"3_ZIP_uploads_STEP\DONE") + "."]],
+         [42, 128]),
 
         ("h1", "4  De eerste keer starten"),
         ("steps", [
@@ -262,17 +430,21 @@ NL = {
             "Klik bij stap 1 op <b>Browse…</b> en kies je persoonsmap (bv. " + code("Jan Peeters") + "). "
             "Je " + code("Images") + "-map kiezen mag ook.",
             "Onder de map zie je hoeveel afbeeldingen er in elke fase wachten.",
+            "Is je scherm te klein voor alle stappen, dan verschijnt rechts een schuifbalk. De meldingen "
+            "onderaan blijven altijd zichtbaar.",
         ]),
         ("pagebreak",),
 
         ("h1", "5  Werken op je eigen harde schijf (aanbevolen)"),
         ("p", "Je persoonsmap staat in Teams en wordt via OneDrive gesynchroniseerd. Dat werkt, maar alles "
-              "wat de tool maakt, moet ook naar SharePoint: één ronde maakt al snel honderden MB aan "
-              "beelden en zips. Werk je liever lokaal, kopieer dan het programma en je persoonsmap naar je harde schijf."),
+              "wat de tool maakt, moet ook naar SharePoint: één ronde maakt al snel honderden MB aan beelden "
+              "en zips, zeker met Photoshop-bestanden. Werk je liever lokaal, kopieer dan het programma en je "
+              "persoonsmap naar je harde schijf."),
         ("h2", "Voordelen"),
         ("bullets", [
-            "<b>Sneller.</b> Converteren en zips gaan niet eerst via de synchronisatie naar SharePoint.",
-            "<b>Geen vergrendelde Excel-lijst.</b> In een Teams-map vergrendelt Excel " + code("Rename_list.xlsx")
+            "<b>Sneller.</b> Downloaden, converteren en zips gaan niet eerst via de synchronisatie naar "
+            "SharePoint.",
+            "<b>Geen vergrendelde Excel-lijst.</b> In een Teams-map vergrendelt Excel " + code(LIST)
             + " volledig zolang hij open staat. Lokaal heb je daar veel minder last van.",
             "<b>Geen synchronisatieproblemen</b>, zoals bestanden die nog niet gedownload zijn, conflicten of "
             "mappen die alleen-lezen worden.",
@@ -288,7 +460,8 @@ NL = {
             "Ga naar " + code(TOOLS) + " en kopieer " + code(EXE) + " naar " + code("ImageConverter") + ".",
             "Ga naar PRODUCT CONTENT en kopieer je <b>hele persoonsmap</b> (bv. " + code("Jan Peeters")
             + ") naar " + code("ImageConverter") + ". Kopieer de hele map, niet alleen " + code("Images")
-            + ": de naam van de zip-bestanden komt van je persoonsmap.",
+            + ": de naam van de zip-bestanden komt van je persoonsmap, en de map " + code("PDF")
+            + " staat naast " + code("Images") + ".",
             "Start " + code(EXE) + " uit " + code("ImageConverter") + ". Het blauwe Windows-scherm kan "
             "opnieuw verschijnen: <b>More info</b> → <b>Run anyway</b>.",
             "<b>Belangrijk:</b> klik op <b>Browse…</b> en kies de persoonsmap in " + code("ImageConverter")
@@ -298,7 +471,8 @@ NL = {
         ]),
         ("p", "Je mappen zien er dan zo uit:"),
         ("tree", [(0, r"C:\Users\<jouw login>\ImageConverter"), (1, EXE), (1, "Jan Peeters"),
-                  (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded")]),
+                  (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded"),
+                  (3, "PDF")]),
         ("h2", "Waar moet je op letten?"),
         ("bullets", [
             "<b>Je lokale map heeft geen back-up in de cloud.</b> Laptop kapot of kwijt betekent werk kwijt. "
@@ -314,11 +488,13 @@ NL = {
               "het archief daar compleet blijft:"),
         ("bullets", [
             "de inhoud van " + code("5_Uploaded") + " (het archief van wat al opgeladen is);",
+            "de nieuwe documenten uit " + code("PDF") + ", in dezelfde type- en taalmappen;",
             "het rapport " + code("SAP_code_report_<datum>.xlsx") + " uit je " + code("Images") + "-map;",
             "de zips uit " + code(r"3_ZIP_uploads_STEP\DONE") + ", als je team die bijhoudt.",
         ]),
         ("tip", "Tip", "Kies bij het terugkopiëren voor <b>Bestanden overslaan</b> als Windows vraagt of het "
                        "bestaande bestanden moet vervangen. Zo overschrijf je niets wat al in Teams staat."),
+
         ("h1", "6  Stap voor stap: één ronde"),
         ("h2", "Stap 1 · Kies je map"),
         ("p", "Klik op <b>Browse…</b> en kies je persoonsmap. Dit hoeft maar één keer: de tool onthoudt hem. "
@@ -328,39 +504,38 @@ NL = {
         ("p", "Gebruik deze stap voor afbeeldingen die nog geen SAP-naam hebben. Hebben je afbeeldingen al "
               "een SAP-naam, zet ze dan rechtstreeks in " + code("2_Image_Downloads") + " en ga naar stap 3."),
         ("steps", [
-            "Klik op <b>Open list</b>. De tool maakt " + code("Rename_list.xlsx") + " in "
-            + code("0_Supplier_Downloads") + " (als die er nog niet is) en opent hem in Excel.",
-            "Vul per afbeelding één rij in. In het tabblad <b>How to</b> staan voorbeelden.",
+            "Klik op <b>Open list</b>. De tool maakt " + code(LIST) + " in " + code("0_Supplier_Downloads")
+            + " (als die er nog niet is) en opent hem in Excel.",
+            "Vul het tabblad <b>Images</b> in: één rij per afbeelding. Hoe dat werkt, staat in hoofdstuk 7; "
+            "voor varianten in hoofdstuk 8.",
             "Gebruik je bestanden van de leverancier in plaats van links? Klik op <b>Open supplier folder</b> "
             "en zet ze in " + code("0_Supplier_Downloads") + ".",
             "<b>Sla de lijst op en sluit hem in Excel.</b>",
             "Klik op <b>Download & rename</b>. Elke afbeelding komt met haar SAP-naam in "
-            + code("2_Image_Downloads") + ". In de kolom <b>Result</b> staat per rij wat er gebeurd is.",
+            + code("2_Image_Downloads") + ". In de kolom <b>Result</b> staat per rij wat er gebeurd is, en "
+            "de titel van stap 2 wordt groen of oranje.",
             "Maak de lijst leeg voor de volgende ronde.",
         ]),
-        ("table", [["Source", "New name", "Result (ingevuld door de tool)"],
-                   [code("https://www.safetyjogger.com/…/X0600-BLK-HR03.PNG"), code("23453113_d3"),
-                    "OK"],
-                   [code("https://zollwebstore.com/media/catalog/product/cache/…/8900-0807-01_full.jpg"),
-                    code("13169385_d1.jpg"), "OK (original instead of cache)"],
-                   [code("24-185_d0.jpg"), code("14731396.jpg"), "OK"],
-                   [code("24-185_d0.jpg"), code("14731385.jpg"), "OK"]], [86, 32, 52]),
-        ("p", "<b>Source</b> is een link (" + code("https://…") + ") of de naam van een bestand in "
-              + code("0_Supplier_Downloads") + ". <b>New name</b> is de SAP-naam: " + code("14731396")
-              + " voor de hoofdafbeelding, " + code("14731396_d1") + ", " + code("_d2") + " … voor de "
-              "detailafbeeldingen. Eén bron mag op meerdere rijen staan, voor meerdere SAP-codes."),
         ("h2", "Wat de tool in stap 2 voor je regelt"),
         ("bullets", [
-            "<b>De juiste extensie.</b> De tool kijkt in het bestand zelf. Een PNG die je in de lijst "
-            + code(".jpg") + " noemt, wordt " + code(".png") + ". Zo zet stap 3 hem correct om, met een witte "
-            "achtergrond. De extensie die je in de lijst typt, maakt dus niet uit.",
+            "<b>De naam.</b> Uit de SAP-code en het Image number: 0 → " + code("14731396") + ", 1 → "
+            + code("14731396_d1") + ", 2 → " + code("14731396_d2") + ".",
+            "<b>De juiste extensie.</b> De tool kijkt in het bestand zelf. Een PNG blijft " + code(".png")
+            + ", een Photoshop-bestand " + code(".psd") + ", wat de link of de lijst ook zegt. Zo zet stap 3 "
+            "het correct om, met een witte achtergrond.",
+            "<b>Varianten.</b> SAP-codes met dezelfde PG ID krijgen automatisch dezelfde beelden "
+            "(hoofdstuk 8).",
             "<b>De grootste versie.</b> Links met " + code("/media/catalog/product/cache/…") + " geven bij "
             "veel webshops een verkleinde kopie. De tool haalt automatisch het origineel op, bijvoorbeeld "
             "1500 × 1000 px in plaats van 870 × 580 px.",
+            "<b>Websites die automatische downloads weigeren</b> (bv. ansell.com, HTTP 403). De tool probeert "
+            "het dan opnieuw via Windows zelf, zoals de oude macro deed.",
             "<b>Links met een vraagteken</b> (" + code("…PNG?nocache=175…") + ") mag je gewoon volledig "
             "plakken.",
-            "<b>Geen afbeelding, geen bestand.</b> Geeft een link een foutpagina of een PDF terug, dan zet de "
-            "tool niets in " + code("2_Image_Downloads") + ".",
+            "<b>Geen afbeelding, geen bestand.</b> Geeft een link een foutpagina, een onderhoudspagina of een "
+            "PDF terug, dan zet de tool niets in " + code("2_Image_Downloads") + ".",
+            "<b>Elke link maar één keer.</b> Staat dezelfde link op 30 rijen, dan wordt hij één keer "
+            "gedownload.",
             "<b>Niets wordt overschreven.</b> Staat een SAP-naam al in " + code("2_Image_Downloads")
             + ", dan wordt de rij overgeslagen.",
             "Leveranciersbestanden waarvoor alle rijen gelukt zijn, gaan naar "
@@ -369,15 +544,24 @@ NL = {
 
         ("h2", "Stap 3 · Convert images"),
         ("p", "Klik op <b>Convert images</b>. De tool leest .png, .webp, .avif, .tif/.tiff, .gif, .bmp, "
-              ".heic/.heif en .jpg. Alles wordt een .jpg met witte achtergrond in "
+              ".heic/.heif, .psd (Photoshop) en .jpg. Alles wordt een .jpg met witte achtergrond in "
               + code("1_Converted_images") + ". De originelen gaan als back-up naar "
               + code("4_Converted_Done") + ", en er wordt een Excel-rapport gemaakt. Klik op "
               "<b>Open report</b> om het te bekijken."),
         ("bullets", [
+            "<b>Te groot wordt verkleind.</b> Is de langste kant groter dan 3000 px, dan wordt het beeld "
+            "verkleind tot 3000 px, met behoud van de verhoudingen. Een PSD van 2132 × 5000 wordt 1279 × 3000. "
+            "Het origineel op ware grootte staat in " + code("4_Converted_Done") + ".",
+            "<b>Varianten</b> krijgen hier hun .jpg: de tool kopieert het geconverteerde beeld naar elke "
+            "SAP-code van de PG ID.",
+            "<b>Photoshop-bestanden</b>: de tool gebruikt het samengevoegde beeld dat Photoshop in het bestand "
+            "bewaart. Een 16-bit PSD kan niet gelezen worden en blijft in " + code("2_Image_Downloads") + ".",
             "<b>Keep originals in 2_Image_Downloads</b>: converteren, maar de originelen laten staan.",
             "Van een geanimeerde GIF of een TIFF met meerdere pagina's wordt alleen het eerste beeld gebruikt.",
             "Bestaan er twee versies van dezelfde naam (bv. " + code("123.jpg") + " en " + code("123.png")
             + "), dan wint de .jpg en wordt de andere overgeslagen.",
+            "Er wordt geen back-up-zip meer gemaakt. Oude " + code("Images_backup_….zip") + "-bestanden mag "
+            "je verwijderen.",
         ]),
 
         ("h2", "Stap 4 · Make zip files"),
@@ -389,10 +573,172 @@ NL = {
         ("h2", "Stap 5 · After uploading to STEP"),
         ("p", "Elke zip die nog wacht, heeft een vinkje. Vink de zips aan die je in STEP hebt opgeladen "
               "(of klik op <b>Tick all</b>) en klik op <b>Move ticked zips to DONE</b>. Ze gaan naar "
-              + code(r"3_ZIP_uploads_STEP\DONE") + ", zodat alleen de zips blijven staan die nog moeten."),
-        ("h1", "7  Het rapport en de Asset Guidelines"),
+              + code(r"3_ZIP_uploads_STEP\DONE") + ", zodat alleen de zips blijven staan die nog moeten. "
+              "Je mag de delen van één ronde op verschillende momenten afvinken."),
+
+        ("h1", "7  Werken met de Excel-lijst"),
+        ("p", "Alles wat de tool in stap 2 moet doen, staat in één Excel-bestand: " + code(LIST) + " in "
+              + code("0_Supplier_Downloads") + ". Klik op <b>Open list</b> om het te openen; bestaat het nog "
+              "niet, dan maakt de tool het aan. Het heeft drie tabbladen:"),
+        ("table", [["Tabblad", "Waarvoor?"],
+                   ["Images", "De afbeeldingen: één rij per afbeelding. Wordt gebruikt door <b>Download & "
+                    "rename</b>."],
+                   ["PDF", "De documenten: één rij per document. Wordt gebruikt door <b>Download PDFs</b> "
+                    "(hoofdstuk 9)."],
+                   ["How to", "Uitleg en voorbeelden, ook in het Engels. De tool leest dit tabblad niet."]],
+         [30, 140]),
+        ("h2", "Het tabblad Images"),
+        ("table", [["Kolom", "Wat vul je in?"],
+                   ["SAP Code", "De SAP-code van het product, bv. " + code("14731396") + "."],
+                   ["PG ID", "Alleen voor varianten: de productgroep uit STEP, bv. " + code("PG_23029680")
+                    + ". Leeg voor een product zonder varianten (hoofdstuk 8)."],
+                   ["Image number", code("0") + " of leeg voor de hoofdafbeelding, " + code("1") + ", "
+                    + code("2") + ", " + code("3") + " … voor de detailafbeeldingen."],
+                   ["Source", "Een link (" + code("https://…") + ") of de naam van een bestand in "
+                    + code("0_Supplier_Downloads") + "."],
+                   ["New name", "Meestal leeg: de naam komt uit SAP Code en Image number. Vul hem alleen in "
+                    "voor een afwijkende naam, bv. " + code("14731396_d1") + " of kortweg " + code("_d1")
+                    + ". Ingevuld heeft hij voorrang."],
+                   ["Result", "Vult de tool in. Laat leeg."]], [30, 140]),
+        ("sheet", images_simple(["OK (original instead of cache)", "OK",
+                                    "Failed: not an image"]), IMAGES_W,
+         "Voorbeeld van het tabblad Images na <b>Download & rename</b>. De tool maakt "
+           + code("13169385_d1") + ", " + code("14731396") + ", " + code("14731385") + " en "
+           + code("17974475_d2") + "; de laatste link gaf geen afbeelding terug.",
+           ["ok", "ok", "ok", "ok", "fail"]),
+        ("h2", "Welke naam krijgt een afbeelding?"),
+        ("table", [["SAP Code", "Image number", "New name", "Naam van het bestand"],
+                   ["14731396", "0 of leeg", "", code("14731396.png")],
+                   ["14731396", "1", "", code("14731396_d1.png")],
+                   ["14731396", "3", "", code("14731396_d3.psd")],
+                   ["14731396", "", code("_d2"), code("14731396_d2.jpg")],
+                   ["", "", code("13169385_d1.jpg"), code("13169385_d1.webp") + " (als het een WebP is)"]],
+         [30, 30, 40, 70]),
+        ("p", "De extensie komt altijd uit het bestand zelf, nooit uit de lijst. Een formule in New name, zoals "
+              "in de oude macro, heb je niet meer nodig."),
+        ("h2", "Tips voor Excel"),
+        ("bullets", [
+            "<b>Plak uit STEP als waarden.</b> Kopieer de kolommen SAP Code en PG ID uit je STEP-export en plak "
+            "ze in kolom A en B met <b>Ctrl+Shift+V</b> (Plakken als waarden). Zo neem je geen opmaak of "
+            "formules over.",
+            "<b>Geen fill down nodig.</b> Je hoeft URL's niet zelf naar beneden te kopiëren voor varianten: de "
+            "tool doet dat (hoofdstuk 8). Wil je toch één link op meerdere rijen, dan mag dat ook.",
+            "<b>Laat de koprij staan.</b> De tool zoekt de kolommen op hun naam in rij 1. Je mag kolommen "
+            "verplaatsen of er eigen kolommen bij zetten (bv. een opmerking), zolang de kopnamen blijven.",
+            "<b>Typ niet in Result.</b> Die kolom wordt bij elke run overschreven.",
+            "<b>Sla op en sluit Excel voor je klikt.</b> In een Teams-map vergrendelt Excel het bestand "
+            "volledig; de tool kan het dan niet lezen. Je krijgt dan een melding, en er is niets veranderd.",
+            "<b>Opent iemand de lijst terwijl de tool bezig is</b>, dan komen de resultaten in een kopie "
+            + code("Rename_list_result_<datum>.xlsx") + " ernaast. De afbeeldingen zijn wel geplaatst.",
+            "<b>Opnieuw draaien mag.</b> Rijen die al gelukt zijn, worden overgeslagen (geel). Alleen wat "
+            "mislukt was, wordt opnieuw geprobeerd.",
+            "<b>Leegmaken na een ronde:</b> selecteer de rijen onder de koprij en druk op Delete. Verwijder "
+            "de koprij en de tabbladen niet.",
+        ]),
+        ("table", [["Kleur in Result", "Betekenis"],
+                   ["<font color='#2e7d32'><b>Groen</b></font>  OK", "Geplaatst. Tussen haakjes staat soms extra "
+                    "uitleg, bv. " + code("OK (is PNG, so 14731396.png)") + "."],
+                   ["<font color='#a68a00'><b>Geel</b></font>  Skipped", "Overgeslagen: staat er al, of is een "
+                    "herhaalde rij."],
+                   ["<font color='#a63a00'><b>Rood</b></font>  Failed", "Mislukt; de tekst zegt waarom "
+                    "(hoofdstuk 11)."]], [40, 130]),
+        ("tip", "Een lijst van een oudere versie?",
+         "Die wordt vanzelf bijgewerkt zodra je <b>Open list</b> of een downloadknop gebruikt (met de lijst "
+         "gesloten in Excel): het tabblad 'List' heet voortaan 'Images', de kolommen SAP Code, PG ID en Image "
+         "number komen vooraan, en het tabblad PDF komt erbij. Je rijen blijven staan."),
+
+        ("h1", "8  Varianten met een PG ID"),
+        ("p", "Varianten van één product, zoals maten of kleuren, hebben in STEP elk hun eigen SAP-code, maar "
+              "dezelfde PG ID. Ze delen hun afbeeldingen en documenten. Je vult die maar één keer in."),
+        ("steps", [
+            "Plak uit je STEP-export de kolommen SAP Code en PG ID in kolom A en B van het tabblad Images.",
+            "Kies per PG ID <b>één</b> SAP-code en vul voor die SAP-code de afbeeldingen in: één rij per "
+            "afbeelding, met Image number en Source.",
+            "Zet daaronder de andere SAP-codes van die PG ID en laat hun <b>Source leeg</b>. Zoals een fill "
+            "down in Excel: een variant neemt de rijen met een Source die er direct boven staan.",
+            "Klik op <b>Download & rename</b>. Elke SAP-code zonder Source krijgt alle afbeeldingen van zijn "
+            "PG ID, onder zijn eigen naam.",
+        ]),
+        ("sheet", images_variants(
+            "OK (from 20570139, PG_23029680; copied after conversion)",
+            "Failed: no Source, and no row of PG_25380301 has one"), IMAGES_W,
+            "Drie afbeeldingen voor 20570139; de varianten 20570128 en 20570117 krijgen ze automatisch. "
+            "7304303 heeft geen PG ID en werkt zoals gewoon. PG_25380301 heeft geen enkele rij met een Source.",
+         ["ok", "ok", "ok", "ok", "ok", "ok", "fail"]),
+        ("table", [["SAP Code", "Krijgt"],
+                   ["20570139", code("20570139") + ", " + code("_d1") + ", " + code("_d2") + " (gedownload)"],
+                   ["20570128", code("20570128") + ", " + code("_d1") + ", " + code("_d2") + " (overgenomen)"],
+                   ["20570117", code("20570117") + ", " + code("_d1") + ", " + code("_d2") + " (overgenomen)"]],
+         [30, 140]),
+        ("h2", "Hoe de tool dat slim aanpakt"),
+        ("bullets", [
+            "Elke link wordt maar één keer gedownload, hoeveel varianten er ook zijn.",
+            "Alleen de originelen komen in " + code("2_Image_Downloads") + ". Een PSD van 45 MB voor 30 "
+            "varianten zou anders 1,3 GB zijn. De statusregel toont de varianten apart: "
+            + code("To convert: 4 (+132 variants)") + ".",
+            "Bij <b>Convert images</b> wordt elk origineel één keer omgezet, en daarna wordt de .jpg naar elke "
+            "variant gekopieerd in " + code("1_Converted_images") + ".",
+            "Tot dan onthoudt de tool welke variant welk beeld krijgt in " + code(r"0_Supplier_Downloads\variants_pending.json")
+            + ". Dat bestand verdwijnt vanzelf na de conversie. <b>Verwijder het niet</b> zolang er varianten "
+            "wachten.",
+            "Een rij die zelf een Source heeft, krijgt alleen die afbeelding; de tool vult hem niet aan.",
+            "Hebben twee SAP-codes van dezelfde PG ID elk een hoofdafbeelding, dan krijgen de lege varianten "
+            "die van de eerste rij.",
+        ]),
+        ("warn", "Let op", "Alleen namen die met een SAP-code beginnen, kunnen naar varianten gaan. Gebruik dus "
+                           "SAP Code met Image number (of " + code("_d1") + " in New name), geen eigen naam."),
+
+        ("h1", "9  Documenten (PDF)"),
+        ("p", "Veiligheidsfiches, technische fiches en andere leveranciersdocumenten gaan via het tabblad "
+              "<b>PDF</b> van dezelfde lijst. Dat vervangt het tabblad 'Create DOC name' van Supplier "
+              "downloader.xlsm. De documenten worden niet geconverteerd of gezipt: ze komen hernoemd in de "
+              "juiste map, klaar om in STEP op te laden."),
+        ("steps", [
+            "Klik op <b>Open list</b> en ga naar het tabblad <b>PDF</b>.",
+            "Vul per document een rij in (zie hieronder). Type en Language kies je uit een keuzelijst.",
+            "Sla de lijst op en sluit hem in Excel.",
+            "Klik op <b>Download PDFs</b> (de tweede rij knoppen in stap 2).",
+            "Klik op <b>Open PDF folder</b>: elk document staat in de map van zijn type en taal.",
+        ]),
+        ("table", [["Kolom", "Wat vul je in?"],
+                   ["SAP Code, PG ID", "Zoals op het tabblad Images, met dezelfde automatische aanvulling voor "
+                    "varianten: een rij met SAP Code en PG ID maar zonder URL krijgt de documenten van de rijen van "
+                    "die PG ID direct erboven."],
+                   ["Type", "De documentcode, uit de keuzelijst (tabel hieronder)."],
+                   ["Language", code("ENBX") + ", " + code("FRBX") + " of " + code("NLBX") + ", uit de "
+                    "keuzelijst."],
+                   ["Year, Month, Day", "De uploaddatum, bv. " + code("2026") + " " + code("10") + " "
+                    + code("21") + ". Maand en dag krijgen altijd twee cijfers in de naam."],
+                   ["URL", "De link naar de PDF, of de naam van een PDF in " + code("0_Supplier_Downloads") + "."],
+                   ["DOC name", "Toont de naam die het bestand krijgt. Typ er niet in."],
+                   ["Result", "Vult de tool in, met de map waarin het document kwam."]], [34, 136]),
+        ("sheet", pdf_example("OK (…; from 17206778, PG_15155679)"), PDF_W,
+            "Voorbeeld van het tabblad PDF. De variant 17206767 krijgt de technische fiche van PG_15155679 "
+            "als " + code("TS_ENBX_17206767_2026-10-21.pdf") + ".",
+         ["ok", "ok", "ok"]),
+        ("p", "Hetzelfde document in meerdere talen? Maak per taal een blok: één rij met de URL en daaronder "
+              "de varianten. Elke variant krijgt het document van zijn eigen blok."),
+        ("sheet", pdf_blocks(), PDF_W,
+         "Een blok NL en een blok FR. 20570128 en 20570117 krijgen elk één NL- en één FR-fiche.",
+         ["ok"] * 6),
+        ("h2", "De naam en de map"),
+        ("p", "Elk document krijgt " + code("TYPE_TAAL_SAPCODE_JJJJ-MM-DD.pdf") + " en komt in "
+              + code(r"Assets_downloads\PDF\<map van het type>\<EN, FR of NL>") + ". " + code("NLBX")
+              + " gaat naar " + code("NL") + ", " + code("FRBX") + " naar " + code("FR") + ", "
+              + code("ENBX") + " naar " + code("EN") + "."),
+        ("table", [["Code", "Document", "Map in PDF"]] + [[code(c), d, f] for c, d, f in DOC_TYPES],
+         [18, 76, 76]),
+        ("bullets", [
+            "Wat geen echte PDF is (bv. een foutpagina), wordt geweigerd: " + code("Failed: not a PDF") + ".",
+            "Een document met dezelfde naam in die map wordt niet overschreven, maar overgeslagen.",
+            "Een datum die niet bestaat (30 februari) of een SAP-code met letters geeft een duidelijke melding "
+            "in Result.",
+            "Download PDFs verandert de kleur van stap 2 niet: die gaat over de afbeeldingen.",
+        ]),
+
+        ("h1", "10  Het rapport en de Asset Guidelines"),
         ("p", "Na stap 3 staat er een rapport " + code("SAP_code_report_<datum_tijd>.xlsx") + " in je "
-              + code("Images") + "-map. Het gaat over de huidige ronde."),
+              + code("Images") + "-map. Het gaat over de huidige ronde, varianten inbegrepen."),
         ("table", [["Tabblad", "Wat staat erin?"],
                    ["Overview", "Samenvatting van de ronde, het totaal in 5_Uploaded en het aantal problemen."],
                    ["Warnings", "Elk probleem van de ronde: één rij per bestand, één kolom per controle, "
@@ -402,44 +748,59 @@ NL = {
                    ["Guidelines", "Per afbeelding: grootte, dpi, kleur, hoeveel van het beeld het product vult."],
                    ["SAP codes", "De lijst unieke SAP-codes, klaar om te kopiëren."],
                    ["Files", "Alle bestandsnamen met hun SAP-code en variant."]], [32, 138]),
-        ("p", "Elke afbeelding wordt gecontroleerd tegen de Lyreco Asset Guidelines. De tool past niets "
-              "aan, hij meldt alleen:"),
-        ("bullets", [
-            "1500 tot 3000 px aan de langste zijde;",
-            "minstens 300 dpi (alleen als het bestand een dpi bevat, anders \"unknown\");",
-            "het product vult minstens 90% van het beeld (op een niet-witte achtergrond: \"check by eye\");",
-            "een echte JPEG;",
-            "een naam als " + code("123456.jpg") + " of " + code("123456_d1.jpg") + ".",
-        ]),
+        ("p", "Elke afbeelding wordt gecontroleerd tegen de Lyreco Asset Guidelines:"),
+        ("table", [["Regel", "Wat doet de tool?"],
+                   ["Maximaal 3000 px aan de langste zijde", "<b>Past hij aan:</b> groter wordt bij het "
+                    "converteren verkleind tot 3000 px."],
+                   ["Minimaal 1500 px aan de langste zijde", "Meldt het. Vergroten maakt een beeld niet scherper."],
+                   ["Minstens 300 dpi", "Meldt het, alleen als het bestand een dpi bevat (anders \"unknown\"). "
+                    "Meer dan 300 is goed."],
+                   ["Het product vult minstens 90% van het beeld", "Meldt het. Op een niet-witte achtergrond: "
+                    "\"check by eye\"."],
+                   ["Een echte JPEG", "Zorgt ervoor bij het converteren; meldt een vals .jpg-bestand."],
+                   ["Naam " + code("123456.jpg") + " of " + code("123456_d1.jpg"), "Meldt een andere naam."]],
+         [62, 108]),
         ("tip", "Te klein?", "Ook het origineel van een leverancier kan kleiner zijn dan 1500 px. "
                              "Vraag dan een grotere afbeelding aan de leverancier of zoek een andere bron."),
 
-        ("h1", "8  Problemen oplossen"),
+        ("h1", "11  Problemen oplossen"),
         ("table", [["Melding", "Wat doe je?"],
-                   ["Rename_list.xlsx is open in Excel", "Sla de lijst op, sluit hem in Excel en klik opnieuw op "
-                    "<b>Download & rename</b>. Er is niets veranderd."],
+                   ["Rename_list.xlsx is open in Excel", "Sla de lijst op, sluit hem in Excel en klik opnieuw. "
+                    "Er is niets veranderd."],
                    ["…the results are in Rename_list_result_….xlsx", "De lijst werd geopend terwijl de tool bezig "
-                    "was. De afbeeldingen zijn wel geplaatst; de resultaten staan in die kopie."],
+                    "was. De bestanden zijn wel geplaatst; de resultaten staan in die kopie."],
                    ["Not found in 0_Supplier_Downloads", "Het bestand staat niet in de map, of de naam is anders "
                     "gespeld. Hoofdletters maken niet uit."],
                    ["Download failed: HTTP 404", "De link bestaat niet (meer). Kopieer de link opnieuw van de "
                     "website van de leverancier."],
-                   ["Download failed: HTTP 403", "De website weigert de download. Download het bestand met je "
-                    "browser, zet het in 0_Supplier_Downloads en gebruik de bestandsnaam als Source."],
+                   ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. Download het "
+                    "bestand met je browser, zet het in 0_Supplier_Downloads en gebruik de bestandsnaam als "
+                    "Source."],
                    ["Download failed: website not found", "Typfout in de link, of geen internet."],
                    ["Failed: not an image", "De link geeft geen afbeelding, maar bv. een webpagina of een PDF. "
-                    "Open de link in je browser en kopieer het adres van de afbeelding zelf "
-                    "(rechtermuisklik → Afbeeldingsadres kopiëren)."],
-                   ["Skipped: … already exists", "Die SAP-naam staat al in 2_Image_Downloads. Wil je hem "
-                    "vervangen, verwijder dan eerst het oude bestand."],
-                   ["Failed: … already comes from …", "Twee verschillende bronnen krijgen dezelfde SAP-naam. "
-                    "Pas een van de twee namen aan."],
+                    "Open de link in je browser en kopieer het adres van de afbeelding zelf (rechtermuisklik → "
+                    "Afbeeldingsadres kopiëren). Ligt de website van de leverancier tijdelijk plat, probeer dan "
+                    "later opnieuw: gelukte rijen worden overgeslagen."],
+                   ["Failed: not a PDF", "Zoals hierboven, maar voor het tabblad PDF."],
+                   ["Failed: no Source, and no row of PG_… has one", "Geen enkele rij van die PG ID heeft een "
+                    "Source. Vul de afbeeldingen in voor één SAP-code van die PG ID."],
+                   ["Failed: no name: fill in SAP Code …", "De rij heeft geen SAP Code en geen New name, of het "
+                    "Image number is geen getal."],
+                   ["Type must be one of … / Language must be one of …", "Kies Type en Language uit de "
+                    "keuzelijst."],
+                   ["SAP must be a number / … is not a date", "Controleer SAP Code, Year, Month en Day."],
+                   ["Skipped: … already exists", "Die naam bestaat al. Wil je hem vervangen, verwijder dan eerst "
+                    "het oude bestand."],
+                   ["Failed: … already comes from …", "Twee verschillende bronnen krijgen dezelfde naam. "
+                    "Pas een van de twee aan."],
+                   ["NOTE: … variant(s) wait for a picture …", "Het beeld van die varianten is nog niet "
+                    "geconverteerd (bv. omdat de conversie mislukte). Na een geslaagde conversie krijgen ze het."],
                    ["\"Windows protected your PC\"", "More info → Run anyway. Mag dat niet, vraag het aan IT."],
                    ["De tool opent de verkeerde map", "Klik op Browse… en kies de juiste persoonsmap."],
                    ["Een bestand kan niet geconverteerd worden", "Het blijft in 2_Image_Downloads staan. "
-                    "De meldingen onderaan het venster zeggen waarom."]], [58, 112]),
+                    "De meldingen onderaan het venster zeggen waarom (bv. een 16-bit PSD)."]], [62, 108]),
 
-        ("h1", "9  Goed om te weten"),
+        ("h1", "12  Goed om te weten"),
         ("bullets", [
             "De tool werkt alleen in de map die jij kiest. Hij raakt nooit bestanden van anderen aan.",
             "Niets wordt verwijderd zonder back-up: originelen gaan naar " + code("4_Converted_Done")
@@ -448,6 +809,7 @@ NL = {
             "oranje een waarschuwing.",
             "De tool onthoudt je laatst gebruikte map in je eigen Windows-profiel, niet naast het programma. "
             "Iedereen kan dus dezelfde exe uit " + code("___TOOLS") + " gebruiken.",
+            "Grote Photoshop-bestanden downloaden duurt langer dan JPG's; het venster blijft wel bruikbaar.",
         ]),
     ],
 }
@@ -455,55 +817,95 @@ NL = {
 # ─────────────────────────────────────────────────────────────── English
 EN = {
     "doc_title": "User manual Image Converter for STEP",
-    "subtitle": f"Version {V} · Getting product images ready for STEP, from supplier link to zip file",
+    "subtitle": f"Version {V} · Getting product images and documents ready for STEP, "
+                "from supplier link to zip file",
     "footer": f"Lyreco Benelux · Product Content · User manual Image Converter for STEP {V}",
     "toc_head": "Contents",
     "toc": ["What does the tool do?", "What do you need?", "Your folders", "Starting for the first time",
             "Working on your own hard drive (recommended)", "Step by step: one round",
+            "Working with the Excel list", "Variants with a PG ID", "Documents (PDF)",
             "The report and the Asset Guidelines", "Troubleshooting", "Good to know"],
     "body": [
         ("h1", "1  What does the tool do?"),
-        ("p", "Image Converter for STEP is a small Windows program that gets product images ready for upload "
-              "to STEP. It needs no Python and no installation: it is one file you double-click. You work "
-              "through the steps from top to bottom:"),
+        ("p", "Image Converter for STEP is a small Windows program that gets product images and supplier "
+              "documents ready for STEP. It needs no Python and no installation: it is one file you "
+              "double-click. You work through the steps from top to bottom:"),
         ("table", [["Step", "What happens?"],
                    ["1  Choose your folder", "You pick your own person folder. The tool remembers it for "
                     "next time."],
-                   ["2  Download & rename", "Supplier images (from a link or as a file) get their SAP name and "
-                    "land in " + code("2_Image_Downloads") + "."],
-                   ["3  Convert images", "Everything becomes a .jpg with a white background, checked against "
-                    "the Lyreco Asset Guidelines, with an Excel report."],
+                   ["2  Download & rename", "You fill in one Excel list. The tool fetches the images (from a link "
+                    "or as a file), gives them their SAP name and puts them in " + code("2_Image_Downloads")
+                    + ". Variants with the same PG ID get the same images automatically. <b>Download PDFs</b> "
+                    "does the same for documents."],
+                   ["3  Convert images", "Everything becomes a .jpg with a white background, scaled down to at "
+                    "most 3000 px, checked against the Lyreco Asset Guidelines, with an Excel report."],
                    ["4  Make zip files", "The images are bundled into zip files of at most 400."],
                    ["5  After uploading", "Tick the zips you have uploaded to STEP. They move to "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "The Image Converter showing the first three steps. Steps 4 and 5 are below them."),
-        ("p", "Step 2 replaces the Excel macros <b>RENAME.xlsm</b> and <b>Supplier downloader.xlsm</b>. "
-              "No more copying and pasting folder paths: the tool already knows your folder."),
+        ("img", "The Image Converter showing steps 1 to 3 and the messages at the bottom. Steps 4 and 5 are "
+                "below them; scroll down with the mouse wheel or the scroll bar."),
+        ("h2", "What do the colours mean?"),
+        ("table", [["Step title", "Meaning"],
+                   ["<font color='#2d2e87'><b>Blue</b></font>", "Still to do in this round."],
+                   ["<font color='#2e7d32'><b>Green with a tick</b></font>", "Done."],
+                   ["<font color='#a63a00'><b>Orange with a count, e.g. 84/87</b></font>",
+                    "Partly done: 84 of the 87 rows or files. You can carry on; the rest is in the messages and "
+                    "in the Result column."]], [62, 108]),
+        ("p", "Running a step again turns the steps after it blue again: you start a new round. Step 5 only "
+              "turns green once every zip has been moved to DONE."),
+        ("p", "Step 2 replaces the Excel macros <b>RENAME.xlsm</b> and <b>Supplier downloader.xlsm</b>, "
+              "including its 'Create IMG name' and 'Create DOC name' sheets. No more copying folder paths or "
+              "dragging formulas: the tool knows your folder and makes the names itself."),
 
         ("h1", "2  What do you need?"),
         ("bullets", [
             f"<b>The program</b>: {code(EXE)} in {code(TOOLS)}. Always use the highest version number.",
             "<b>Your person folder</b> in PRODUCT CONTENT, for example " + code(r"PRODUCT CONTENT\Jan Peeters")
-            + ", containing " + code(r"Assets_downloads\Images") + ".",
+            + ", containing " + code(r"Assets_downloads\Images") + " and " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, for the list in step 2 and the report in step 3.",
+            "<b>An export from STEP</b> with the columns SAP Code and PG ID, if you work with variants.",
             "<b>Internet</b>, only for downloading from links in step 2. Everything else works offline.",
         ]),
 
         ("h1", "3  Your folders"),
-        ("p", "Everyone has the same folders in " + code(r"<your name>\Assets_downloads\Images") + ". "
-              "If a folder is missing, the tool creates it."),
+        ("p", "Everyone has the same folders in " + code(r"<your name>\Assets_downloads") + ". If a folder is "
+              "missing, the tool creates it."),
+        ("tree", [(0, r"Jan Peeters\Assets_downloads"), (1, "Images"),
+                  (2, "0_Supplier_Downloads      Rename_list.xlsx and supplier files"),
+                  (3, "DONE                    processed supplier files"),
+                  (2, "2_Image_Downloads         images with their SAP name"),
+                  (2, "1_Converted_images        .jpg files of the current round"),
+                  (2, "3_ZIP_uploads_STEP        zips to upload"),
+                  (3, "DONE                    uploaded zips"),
+                  (2, "4_Converted_Done          originals (backup)"),
+                  (2, "5_Uploaded                archive of everything zipped"),
+                  (1, "PDF"), (2, "Safety Data Sheet"), (3, "EN    FR    NL"),
+                  (2, "Technical Sheet   …   (one folder per document type)")]),
         ("table", [["Folder", "What for?"],
                    [code("0_Supplier_Downloads"), "Supplier files with their own names, and the list "
-                    + code("Rename_list.xlsx") + ". After step 2, processed files move to " + code("DONE") + "."],
-                   [code("2_Image_Downloads"), "Images with their SAP name, ready to convert."],
+                    + code(LIST) + ". After step 2, processed files move to " + code("DONE") + "."],
+                   [code("2_Image_Downloads"), "Images with their SAP name, in their own format (.png, .psd …), "
+                    "ready to convert."],
                    [code("1_Converted_images"), "The .jpg files of the current round, between step 3 and "
                     "step 4. You can still step in here before zipping."],
                    [code("3_ZIP_uploads_STEP"), "The zips to upload to STEP. Uploaded zips move to "
                     + code("DONE") + "."],
-                   [code("4_Converted_Done"), "Backup of the original files after converting."],
-                   [code("5_Uploaded"), "Archive of every .jpg that has been zipped."]], [50, 120]),
+                   [code("4_Converted_Done"), "Backup of the original files after converting, at full size."],
+                   [code("5_Uploaded"), "Archive of every .jpg that has been zipped."],
+                   [code(r"..\PDF"), "Next to " + code("Images") + ": the renamed documents, per type and "
+                    "language (see chapter 9)."]], [50, 120]),
         ("p", "The numbering follows the original folder structure, not the order you work in: "
               "you work 0 → 2 → 1 → 3, and 4 and 5 are archives."),
+        ("h2", "The way of one image"),
+        ("table", [["After step", "Where is it?"],
+                   ["2  Download & rename", code(r"2_Image_Downloads\20570139.psd") + ": the original with its "
+                    "SAP name."],
+                   ["3  Convert images", code(r"1_Converted_images\20570139.jpg") + " (at most 3000 px). The "
+                    "original moves to " + code("4_Converted_Done") + "."],
+                   ["4  Make zip files", "In a zip in " + code("3_ZIP_uploads_STEP") + "; the .jpg moves to "
+                    + code("5_Uploaded") + "."],
+                   ["5  After uploading", "The zip moves to " + code(r"3_ZIP_uploads_STEP\DONE") + "."]],
+         [42, 128]),
 
         ("h1", "4  Starting for the first time"),
         ("steps", [
@@ -514,18 +916,20 @@ EN = {
             "At step 1, click <b>Browse…</b> and pick your person folder (e.g. " + code("Jan Peeters") + "). "
             "Picking its " + code("Images") + " folder works too.",
             "Below the folder you see how many images are waiting at each stage.",
+            "If your screen is too small for all steps, a scroll bar appears on the right. The messages at the "
+            "bottom always stay visible.",
         ]),
         ("pagebreak",),
 
         ("h1", "5  Working on your own hard drive (recommended)"),
         ("p", "Your person folder lives in Teams and is synced through OneDrive. That works, but everything "
               "the tool creates has to go to SharePoint as well: one round easily produces hundreds of MB of "
-              "images and zips. If you prefer to work locally, copy the program and your person folder to "
-              "your hard drive."),
+              "images and zips, certainly with Photoshop files. If you prefer to work locally, copy the "
+              "program and your person folder to your hard drive."),
         ("h2", "Advantages"),
         ("bullets", [
-            "<b>Faster.</b> Converting and zips do not have to sync to SharePoint first.",
-            "<b>No locked Excel list.</b> In a Teams folder Excel locks " + code("Rename_list.xlsx")
+            "<b>Faster.</b> Downloading, converting and zips do not have to sync to SharePoint first.",
+            "<b>No locked Excel list.</b> In a Teams folder Excel locks " + code(LIST)
             + " completely while it is open. Locally this is much less of a problem.",
             "<b>No sync problems</b>, such as files that have not been downloaded yet, conflicts, or folders "
             "that turn read-only.",
@@ -541,7 +945,8 @@ EN = {
             "Go to " + code(TOOLS) + " and copy " + code(EXE) + " into " + code("ImageConverter") + ".",
             "Go to PRODUCT CONTENT and copy your <b>whole person folder</b> (e.g. " + code("Jan Peeters")
             + ") into " + code("ImageConverter") + ". Copy the whole folder, not just " + code("Images")
-            + ": the zip files are named after your person folder.",
+            + ": the zip files are named after your person folder, and the " + code("PDF") + " folder sits "
+            "next to " + code("Images") + ".",
             "Start " + code(EXE) + " from " + code("ImageConverter") + ". The blue Windows screen may appear "
             "again: <b>More info</b> → <b>Run anyway</b>.",
             "<b>Important:</b> click <b>Browse…</b> and pick the person folder inside " + code("ImageConverter")
@@ -551,7 +956,8 @@ EN = {
         ]),
         ("p", "Your folders then look like this:"),
         ("tree", [(0, r"C:\Users\<your login>\ImageConverter"), (1, EXE), (1, "Jan Peeters"),
-                  (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded")]),
+                  (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded"),
+                  (3, "PDF")]),
         ("h2", "What to watch out for"),
         ("bullets", [
             "<b>Your local folder has no cloud backup.</b> A broken or lost laptop means lost work. Copy back "
@@ -567,11 +973,13 @@ EN = {
               "there stays complete:"),
         ("bullets", [
             "the contents of " + code("5_Uploaded") + " (the archive of what has been uploaded);",
+            "the new documents from " + code("PDF") + ", into the same type and language folders;",
             "the report " + code("SAP_code_report_<date>.xlsx") + " from your " + code("Images") + " folder;",
             "the zips from " + code(r"3_ZIP_uploads_STEP\DONE") + ", if your team keeps them.",
         ]),
         ("tip", "Tip", "When copying back, choose <b>Skip these files</b> if Windows asks whether to replace "
                        "existing files. That way you never overwrite anything already in Teams."),
+
         ("h1", "6  Step by step: one round"),
         ("h2", "Step 1 · Choose your folder"),
         ("p", "Click <b>Browse…</b> and pick your person folder. You only do this once: the tool remembers it. "
@@ -581,38 +989,35 @@ EN = {
         ("p", "Use this step for images that do not have a SAP name yet. If your images already have SAP "
               "names, put them straight into " + code("2_Image_Downloads") + " and go to step 3."),
         ("steps", [
-            "Click <b>Open list</b>. The tool creates " + code("Rename_list.xlsx") + " in "
-            + code("0_Supplier_Downloads") + " (if it is not there yet) and opens it in Excel.",
-            "Fill in one row per image. The <b>How to</b> tab has examples.",
+            "Click <b>Open list</b>. The tool creates " + code(LIST) + " in " + code("0_Supplier_Downloads")
+            + " (if it is not there yet) and opens it in Excel.",
+            "Fill in the <b>Images</b> sheet: one row per image. Chapter 7 explains how; chapter 8 covers "
+            "variants.",
             "Using supplier files instead of links? Click <b>Open supplier folder</b> and put them in "
             + code("0_Supplier_Downloads") + ".",
             "<b>Save the list and close it in Excel.</b>",
             "Click <b>Download & rename</b>. Every image lands in " + code("2_Image_Downloads")
-            + " under its SAP name. The <b>Result</b> column says per row what happened.",
+            + " under its SAP name. The <b>Result</b> column says per row what happened, and the title of "
+            "step 2 turns green or orange.",
             "Empty the list before the next round.",
         ]),
-        ("table", [["Source", "New name", "Result (filled in by the tool)"],
-                   [code("https://www.safetyjogger.com/…/X0600-BLK-HR03.PNG"), code("23453113_d3"),
-                    "OK"],
-                   [code("https://zollwebstore.com/media/catalog/product/cache/…/8900-0807-01_full.jpg"),
-                    code("13169385_d1.jpg"), "OK (original instead of cache)"],
-                   [code("24-185_d0.jpg"), code("14731396.jpg"), "OK"],
-                   [code("24-185_d0.jpg"), code("14731385.jpg"), "OK"]], [86, 32, 52]),
-        ("p", "<b>Source</b> is a link (" + code("https://…") + ") or the name of a file in "
-              + code("0_Supplier_Downloads") + ". <b>New name</b> is the SAP name: " + code("14731396")
-              + " for the main image, " + code("14731396_d1") + ", " + code("_d2") + " … for the detail "
-              "images. One source may be on several rows, for several SAP codes."),
         ("h2", "What the tool takes care of in step 2"),
         ("bullets", [
-            "<b>The right extension.</b> The tool looks inside the file. A PNG you list as " + code(".jpg")
-            + " becomes " + code(".png") + ", so step 3 converts it properly, with a white background. "
-            "The extension you type in the list does not matter.",
+            "<b>The name.</b> From the SAP code and the Image number: 0 → " + code("14731396") + ", 1 → "
+            + code("14731396_d1") + ", 2 → " + code("14731396_d2") + ".",
+            "<b>The right extension.</b> The tool looks inside the file. A PNG stays " + code(".png")
+            + ", a Photoshop file " + code(".psd") + ", whatever the link or the list says. So step 3 "
+            "converts it properly, with a white background.",
+            "<b>Variants.</b> SAP codes with the same PG ID get the same images automatically (chapter 8).",
             "<b>The largest version.</b> Links containing " + code("/media/catalog/product/cache/…")
             + " give a resized copy on many webshops. The tool fetches the original automatically, for "
             "example 1500 × 1000 px instead of 870 × 580 px.",
+            "<b>Websites that refuse automatic downloads</b> (e.g. ansell.com, HTTP 403). The tool then tries "
+            "again through Windows itself, as the old macro did.",
             "<b>Links with a question mark</b> (" + code("…PNG?nocache=175…") + ") can be pasted in full.",
-            "<b>No image, no file.</b> If a link returns an error page or a PDF, nothing is put in "
-            + code("2_Image_Downloads") + ".",
+            "<b>No image, no file.</b> If a link returns an error page, a maintenance page or a PDF, nothing is "
+            "put in " + code("2_Image_Downloads") + ".",
+            "<b>Every link only once.</b> If the same link is on 30 rows, it is downloaded once.",
             "<b>Nothing is overwritten.</b> If a SAP name is already in " + code("2_Image_Downloads")
             + ", the row is skipped.",
             "Supplier files whose rows all succeeded move to " + code(r"0_Supplier_Downloads\DONE") + ".",
@@ -620,14 +1025,22 @@ EN = {
 
         ("h2", "Step 3 · Convert images"),
         ("p", "Click <b>Convert images</b>. The tool reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp, "
-              ".heic/.heif and .jpg. Everything becomes a .jpg with a white background in "
+              ".heic/.heif, .psd (Photoshop) and .jpg. Everything becomes a .jpg with a white background in "
               + code("1_Converted_images") + ". The originals move to " + code("4_Converted_Done")
               + " as a backup, and an Excel report is made. Click <b>Open report</b> to see it."),
         ("bullets", [
+            "<b>Too large is scaled down.</b> If the longest side is above 3000 px, the image is scaled down to "
+            "3000 px, keeping its proportions. A PSD of 2132 × 5000 becomes 1279 × 3000. The full-size original "
+            "is in " + code("4_Converted_Done") + ".",
+            "<b>Variants</b> get their .jpg here: the tool copies the converted image to every SAP code of the "
+            "PG ID.",
+            "<b>Photoshop files</b>: the tool uses the merged image Photoshop stores in the file. A 16-bit PSD "
+            "cannot be read and stays in " + code("2_Image_Downloads") + ".",
             "<b>Keep originals in 2_Image_Downloads</b>: converts, but leaves the originals where they are.",
             "Of an animated GIF or a multi-page TIFF only the first image is used.",
             "If two versions of the same name exist (e.g. " + code("123.jpg") + " and " + code("123.png")
             + "), the .jpg wins and the other is skipped.",
+            "No backup zip is made any more. Old " + code("Images_backup_….zip") + " files can be deleted.",
         ]),
 
         ("h2", "Step 4 · Make zip files"),
@@ -639,10 +1052,170 @@ EN = {
         ("h2", "Step 5 · After uploading to STEP"),
         ("p", "Every zip still waiting has its own tick box. Tick the zips you have uploaded to STEP (or click "
               "<b>Tick all</b>) and click <b>Move ticked zips to DONE</b>. They move to "
-              + code(r"3_ZIP_uploads_STEP\DONE") + ", so only zips that still need uploading remain."),
-        ("h1", "7  The report and the Asset Guidelines"),
+              + code(r"3_ZIP_uploads_STEP\DONE") + ", so only zips that still need uploading remain. You may "
+              "tick the parts of one round at different moments."),
+
+        ("h1", "7  Working with the Excel list"),
+        ("p", "Everything the tool has to do in step 2 is in one Excel file: " + code(LIST) + " in "
+              + code("0_Supplier_Downloads") + ". Click <b>Open list</b> to open it; if it does not exist yet, "
+              "the tool creates it. It has three sheets:"),
+        ("table", [["Sheet", "What for?"],
+                   ["Images", "The images: one row per image. Used by <b>Download & rename</b>."],
+                   ["PDF", "The documents: one row per document. Used by <b>Download PDFs</b> (chapter 9)."],
+                   ["How to", "Explanation and examples. The tool does not read this sheet."]], [30, 140]),
+        ("h2", "The Images sheet"),
+        ("table", [["Column", "What to fill in"],
+                   ["SAP Code", "The product's SAP code, e.g. " + code("14731396") + "."],
+                   ["PG ID", "Only for variants: the product group from STEP, e.g. " + code("PG_23029680")
+                    + ". Empty for a product without variants (chapter 8)."],
+                   ["Image number", code("0") + " or empty for the main image, " + code("1") + ", " + code("2")
+                    + ", " + code("3") + " … for the detail images."],
+                   ["Source", "A link (" + code("https://…") + ") or the name of a file in "
+                    + code("0_Supplier_Downloads") + "."],
+                   ["New name", "Usually empty: the name comes from SAP Code and Image number. Only fill it in "
+                    "for a different name, e.g. " + code("14731396_d1") + " or just " + code("_d1")
+                    + ". When filled in, it wins."],
+                   ["Result", "Filled in by the tool. Leave it empty."]], [30, 140]),
+        ("sheet", images_simple(["OK (original instead of cache)", "OK",
+                                    "Failed: not an image"]), IMAGES_W,
+         "Example of the Images sheet after <b>Download & rename</b>. The tool makes "
+           + code("13169385_d1") + ", " + code("14731396") + ", " + code("14731385") + " and "
+           + code("17974475_d2") + "; the last link did not return an image.",
+           ["ok", "ok", "ok", "ok", "fail"]),
+        ("h2", "Which name does an image get?"),
+        ("table", [["SAP Code", "Image number", "New name", "File name"],
+                   ["14731396", "0 or empty", "", code("14731396.png")],
+                   ["14731396", "1", "", code("14731396_d1.png")],
+                   ["14731396", "3", "", code("14731396_d3.psd")],
+                   ["14731396", "", code("_d2"), code("14731396_d2.jpg")],
+                   ["", "", code("13169385_d1.jpg"), code("13169385_d1.webp") + " (if it is a WebP)"]],
+         [30, 30, 40, 70]),
+        ("p", "The extension always comes from the file itself, never from the list. A formula in New name, as "
+              "in the old macro, is no longer needed."),
+        ("h2", "Excel tips"),
+        ("bullets", [
+            "<b>Paste from STEP as values.</b> Copy the columns SAP Code and PG ID from your STEP export and "
+            "paste them into columns A and B with <b>Ctrl+Shift+V</b> (Paste values). That way no formatting "
+            "or formulas come along.",
+            "<b>No fill down needed.</b> You do not have to copy links down for variants yourself: the tool "
+            "does that (chapter 8). One link on several rows is fine too.",
+            "<b>Keep the header row.</b> The tool finds the columns by their names in row 1. You may move "
+            "columns or add your own (e.g. a remark), as long as the headers stay.",
+            "<b>Do not type in Result.</b> That column is overwritten on every run.",
+            "<b>Save and close Excel before you click.</b> In a Teams folder Excel locks the file completely; "
+            "the tool cannot read it then. You get a message, and nothing has been changed.",
+            "<b>If someone opens the list while the tool is working</b>, the results go to a copy "
+            + code("Rename_list_result_<date>.xlsx") + " next to it. The files were placed anyway.",
+            "<b>Running again is fine.</b> Rows that already succeeded are skipped (yellow). Only what failed "
+            "is tried again.",
+            "<b>Emptying after a round:</b> select the rows below the header row and press Delete. Do not "
+            "delete the header row or the sheets.",
+        ]),
+        ("table", [["Colour in Result", "Meaning"],
+                   ["<font color='#2e7d32'><b>Green</b></font>  OK", "Placed. Sometimes with an explanation in "
+                    "brackets, e.g. " + code("OK (is PNG, so 14731396.png)") + "."],
+                   ["<font color='#a68a00'><b>Yellow</b></font>  Skipped", "Skipped: already there, or a "
+                    "repeated row."],
+                   ["<font color='#a63a00'><b>Red</b></font>  Failed", "Failed; the text says why (chapter 11)."]],
+         [40, 130]),
+        ("tip", "A list from an older version?",
+         "It is updated by itself as soon as you use <b>Open list</b> or a download button (with the list "
+         "closed in Excel): the 'List' sheet is now called 'Images', the columns SAP Code, PG ID and Image "
+         "number move to the front, and the PDF sheet is added. Your rows stay."),
+
+        ("h1", "8  Variants with a PG ID"),
+        ("p", "Variants of one product, such as sizes or colours, each have their own SAP code in STEP, but the "
+              "same PG ID. They share their images and documents. You fill them in only once."),
+        ("steps", [
+            "From your STEP export, paste the columns SAP Code and PG ID into columns A and B of the Images "
+            "sheet.",
+            "Per PG ID, pick <b>one</b> SAP code and fill in the images for it: one row per image, with Image "
+            "number and Source.",
+            "Below them, put the other SAP codes of that PG ID and leave their <b>Source empty</b>. As a fill "
+            "down in Excel: a variant takes the rows with a Source directly above it.",
+            "Click <b>Download & rename</b>. Every SAP code without Source gets all images of its PG ID, under "
+            "its own name.",
+        ]),
+        ("sheet", images_variants(
+            "OK (from 20570139, PG_23029680; copied after conversion)",
+            "Failed: no Source, and no row of PG_25380301 has one"), IMAGES_W,
+            "Three images for 20570139; the variants 20570128 and 20570117 get them automatically. 7304303 has "
+            "no PG ID and works as usual. PG_25380301 has no row with a Source at all.",
+         ["ok", "ok", "ok", "ok", "ok", "ok", "fail"]),
+        ("table", [["SAP Code", "Gets"],
+                   ["20570139", code("20570139") + ", " + code("_d1") + ", " + code("_d2") + " (downloaded)"],
+                   ["20570128", code("20570128") + ", " + code("_d1") + ", " + code("_d2") + " (copied)"],
+                   ["20570117", code("20570117") + ", " + code("_d1") + ", " + code("_d2") + " (copied)"]],
+         [30, 140]),
+        ("h2", "How the tool keeps this efficient"),
+        ("bullets", [
+            "Every link is downloaded once, however many variants there are.",
+            "Only the originals land in " + code("2_Image_Downloads") + ". A 45 MB PSD for 30 variants would "
+            "otherwise be 1.3 GB. The status line shows the variants separately: "
+            + code("To convert: 4 (+132 variants)") + ".",
+            "<b>Convert images</b> converts every original once, then copies the .jpg to every variant in "
+            + code("1_Converted_images") + ".",
+            "Until then the tool remembers which variant gets which image in "
+            + code(r"0_Supplier_Downloads\variants_pending.json") + ". That file disappears by itself after "
+            "the conversion. <b>Do not delete it</b> while variants are waiting.",
+            "A row that has a Source of its own only gets that image; the tool does not add to it.",
+            "If two SAP codes of the same PG ID each have a main image, the empty variants get the one from "
+            "the first row.",
+        ]),
+        ("warn", "Note", "Only names that start with a SAP code can be passed to variants. So use SAP Code with "
+                         "Image number (or " + code("_d1") + " in New name), not a name of your own."),
+
+        ("h1", "9  Documents (PDF)"),
+        ("p", "Safety data sheets, technical sheets and other supplier documents go through the <b>PDF</b> sheet "
+              "of the same list. It replaces the 'Create DOC name' sheet of Supplier downloader.xlsm. The "
+              "documents are not converted or zipped: they land renamed in the right folder, ready to upload "
+              "to STEP."),
+        ("steps", [
+            "Click <b>Open list</b> and go to the <b>PDF</b> sheet.",
+            "Fill in one row per document (see below). Pick Type and Language from a dropdown.",
+            "Save the list and close it in Excel.",
+            "Click <b>Download PDFs</b> (the second row of buttons in step 2).",
+            "Click <b>Open PDF folder</b>: every document is in the folder of its type and language.",
+        ]),
+        ("table", [["Column", "What to fill in"],
+                   ["SAP Code, PG ID", "As on the Images sheet, with the same automatic fill for variants: a "
+                    "row with SAP Code and PG ID but no URL gets the documents of the rows of that PG ID directly "
+                    "above it."],
+                   ["Type", "The document code, from the dropdown (table below)."],
+                   ["Language", code("ENBX") + ", " + code("FRBX") + " or " + code("NLBX") + ", from the "
+                    "dropdown."],
+                   ["Year, Month, Day", "The upload date, e.g. " + code("2026") + " " + code("10") + " "
+                    + code("21") + ". Month and day always get two digits in the name."],
+                   ["URL", "The link to the PDF, or the name of a PDF in " + code("0_Supplier_Downloads") + "."],
+                   ["DOC name", "Shows the name the file will get. Do not type in it."],
+                   ["Result", "Filled in by the tool, with the folder the document went to."]], [34, 136]),
+        ("sheet", pdf_example("OK (…; from 17206778, PG_15155679)"), PDF_W,
+            "Example of the PDF sheet. The variant 17206767 gets the technical sheet of PG_15155679 as "
+            + code("TS_ENBX_17206767_2026-10-21.pdf") + ".",
+         ["ok", "ok", "ok"]),
+        ("p", "The same document in several languages? Make one block per language: one row with the URL and "
+              "the variants below it. Every variant gets the document of its own block."),
+        ("sheet", pdf_blocks(), PDF_W,
+         "A block for NL and a block for FR. 20570128 and 20570117 each get one NL and one FR sheet.",
+         ["ok"] * 6),
+        ("h2", "The name and the folder"),
+        ("p", "Every document gets " + code("TYPE_LANGUAGE_SAPCODE_YYYY-MM-DD.pdf") + " and lands in "
+              + code(r"Assets_downloads\PDF\<type folder>\<EN, FR or NL>") + ". " + code("NLBX") + " goes to "
+              + code("NL") + ", " + code("FRBX") + " to " + code("FR") + ", " + code("ENBX") + " to "
+              + code("EN") + "."),
+        ("table", [["Code", "Document", "Folder in PDF"]] + [[code(c), d, f] for c, d, f in DOC_TYPES],
+         [18, 76, 76]),
+        ("bullets", [
+            "Anything that is not a real PDF (e.g. an error page) is refused: " + code("Failed: not a PDF") + ".",
+            "A document with the same name in that folder is not overwritten, but skipped.",
+            "A date that does not exist (30 February) or a SAP code with letters gives a clear message in "
+            "Result.",
+            "Download PDFs does not change the colour of step 2: that is about the images.",
+        ]),
+
+        ("h1", "10  The report and the Asset Guidelines"),
         ("p", "After step 3 there is a report " + code("SAP_code_report_<date_time>.xlsx") + " in your "
-              + code("Images") + " folder. It covers the current round."),
+              + code("Images") + " folder. It covers the current round, variants included."),
         ("table", [["Sheet", "What is in it?"],
                    ["Overview", "Summary of the round, the total in 5_Uploaded and the number of problems."],
                    ["Warnings", "Every problem of the round: one row per file, one column per check, plus "
@@ -652,45 +1225,58 @@ EN = {
                    ["Guidelines", "Per image: size, dpi, colour, how much of the picture the product fills."],
                    ["SAP codes", "The list of unique SAP codes, ready to copy."],
                    ["Files", "All file names with their SAP code and variant."]], [32, 138]),
-        ("p", "Every image is checked against the Lyreco Asset Guidelines. The tool changes nothing; "
-              "it only reports:"),
-        ("bullets", [
-            "1500 to 3000 px on the longest side;",
-            "at least 300 dpi (only when the file contains a dpi, otherwise \"unknown\");",
-            "the product fills at least 90% of the picture (on a background that is not white: "
-            "\"check by eye\");",
-            "a real JPEG;",
-            "a name like " + code("123456.jpg") + " or " + code("123456_d1.jpg") + ".",
-        ]),
+        ("p", "Every image is checked against the Lyreco Asset Guidelines:"),
+        ("table", [["Rule", "What does the tool do?"],
+                   ["At most 3000 px on the longest side", "<b>Fixes it:</b> larger images are scaled down to "
+                    "3000 px when converting."],
+                   ["At least 1500 px on the longest side", "Reports it. Enlarging does not make an image sharper."],
+                   ["At least 300 dpi", "Reports it, only when the file contains a dpi (otherwise \"unknown\"). "
+                    "More than 300 is fine."],
+                   ["The product fills at least 90% of the picture", "Reports it. On a background that is not "
+                    "white: \"check by eye\"."],
+                   ["A real JPEG", "Makes sure of it when converting; reports a fake .jpg file."],
+                   ["Name " + code("123456.jpg") + " or " + code("123456_d1.jpg"), "Reports any other name."]],
+         [62, 108]),
         ("tip", "Too small?", "Even a supplier's original can be smaller than 1500 px. Ask the supplier for a "
                               "larger image or look for another source."),
 
-        ("h1", "8  Troubleshooting"),
+        ("h1", "11  Troubleshooting"),
         ("table", [["Message", "What to do"],
-                   ["Rename_list.xlsx is open in Excel", "Save the list, close it in Excel and click "
-                    "<b>Download & rename</b> again. Nothing has been changed."],
+                   ["Rename_list.xlsx is open in Excel", "Save the list, close it in Excel and click again. "
+                    "Nothing has been changed."],
                    ["…the results are in Rename_list_result_….xlsx", "The list was opened while the tool was "
-                    "working. The images were placed; the results are in that copy."],
+                    "working. The files were placed; the results are in that copy."],
                    ["Not found in 0_Supplier_Downloads", "The file is not in the folder, or its name is spelled "
                     "differently. Upper and lower case do not matter."],
                    ["Download failed: HTTP 404", "The link does not exist (any more). Copy it again from the "
                     "supplier's website."],
-                   ["Download failed: HTTP 403", "The website refuses the download. Download the file with your "
-                    "browser, put it in 0_Supplier_Downloads and use the file name as Source."],
+                   ["Download failed: HTTP 403", "The website refuses the download, also through Windows. Download "
+                    "the file with your browser, put it in 0_Supplier_Downloads and use the file name as Source."],
                    ["Download failed: website not found", "Typo in the link, or no internet."],
-                   ["Failed: not an image", "The link returns something else, such as a web page or a PDF. "
-                    "Open the link in your browser and copy the address of the image itself "
-                    "(right-click → Copy image address)."],
-                   ["Skipped: … already exists", "That SAP name is already in 2_Image_Downloads. To replace it, "
-                    "delete the old file first."],
-                   ["Failed: … already comes from …", "Two different sources get the same SAP name. Change one "
-                    "of the two names."],
+                   ["Failed: not an image", "The link returns something else, such as a web page or a PDF. Open "
+                    "the link in your browser and copy the address of the image itself (right-click → Copy image "
+                    "address). If the supplier's website is down for a while, try again later: rows that "
+                    "succeeded are skipped."],
+                   ["Failed: not a PDF", "As above, for the PDF sheet."],
+                   ["Failed: no Source, and no row of PG_… has one", "No row of that PG ID has a Source. Fill in "
+                    "the images for one SAP code of that PG ID."],
+                   ["Failed: no name: fill in SAP Code …", "The row has no SAP Code and no New name, or the "
+                    "Image number is not a number."],
+                   ["Type must be one of … / Language must be one of …", "Pick Type and Language from the "
+                    "dropdown."],
+                   ["SAP must be a number / … is not a date", "Check SAP Code, Year, Month and Day."],
+                   ["Skipped: … already exists", "That name already exists. To replace it, delete the old file "
+                    "first."],
+                   ["Failed: … already comes from …", "Two different sources get the same name. Change one of "
+                    "the two."],
+                   ["NOTE: … variant(s) wait for a picture …", "The image of those variants has not been "
+                    "converted yet (e.g. because its conversion failed). After a successful conversion they get it."],
                    ["\"Windows protected your PC\"", "More info → Run anyway. If that is not allowed, ask IT."],
                    ["The tool opens the wrong folder", "Click Browse… and pick the right person folder."],
                    ["A file cannot be converted", "It stays in 2_Image_Downloads. The messages at the bottom "
-                    "of the window say why."]], [58, 112]),
+                    "of the window say why (e.g. a 16-bit PSD)."]], [62, 108]),
 
-        ("h1", "9  Good to know"),
+        ("h1", "12  Good to know"),
         ("bullets", [
             "The tool only works inside the folder you choose. It never touches anyone else's files.",
             "Nothing is deleted without a backup: originals go to " + code("4_Converted_Done")
@@ -699,6 +1285,7 @@ EN = {
             "orange a warning.",
             "The tool remembers your last folder in your own Windows profile, not next to the program. "
             "So everyone can use the same exe from " + code("___TOOLS") + ".",
+            "Large Photoshop files take longer to download than JPGs; the window stays usable meanwhile.",
         ]),
     ],
 }

@@ -286,8 +286,9 @@ def _add_howto_sheet(wb):
         "Result:   filled in by the tool. Leave it empty.",
         "",
         "VARIANTS: fill in the images only for ONE SAP code of a PG ID, one row per image. "
-        "Leave Source empty on the rows of the other SAP codes of that PG ID: they get "
-        "the same images under their own SAP code (fill down).",
+        "Below those rows, leave Source empty on the rows of the other SAP codes of that "
+        "PG ID: they get the same images under their own SAP code (fill down, as in "
+        "Excel: from the rows just above).",
         "",
         "Example:",
         "  SAP Code   PG ID         Image number   Source",
@@ -301,8 +302,9 @@ def _add_howto_sheet(wb):
         "(Assets_downloads\\PDF), in the folder of its type and language, e.g. "
         "PDF\\Safety Data Sheet\\NL. Click 'Download PDFs' in the app.",
         "",
-        "SAP Code, PG ID: as on the Images sheet, with the same fill down: the documents "
-        "of one SAP code go to every SAP code of its PG ID whose URL is empty.",
+        "SAP Code, PG ID: as on the Images sheet, with the same fill down: a row with an "
+        "empty URL gets the documents of the rows of its PG ID just above it. So per "
+        "language: one row with the URL, then the other SAP codes of the PG ID below it.",
         "Type:      the document type (dropdown):",
         *(f"             {code:<5} {name}" for code, name in PDF_TYPE_NAMES.items()),
         "Language:  " + ", ".join(PDF_LANGUAGES) + " (dropdown)",
@@ -453,30 +455,60 @@ def fill_down(rows, has_source, ending_of):
     of that PG ID whose rows have no source: STEP keeps variants under one PG
     ID, and they share their images and documents.
 
+    It works as a fill down in Excel: a variant gets the rows with a source
+    directly above it in its PG ID (the block it hangs under). So a list with
+    a block of NL documents and its variants, then a block of FR documents
+    and the same variants again, gives each variant one NL and one FR
+    document, not three of each. A variant above every source row of its PG
+    ID gets all of them.
+
     `rows` are (row number, sap, pg id, ...); `has_source(row)` says whether
     a row brings a file; `ending_of(row)` gives what makes it distinct (the
     _d1 of an image, the type and language of a document), or None. Returns
-    {lower-case pg id: [donor rows]}, one donor per ending, first row wins."""
-    donors = {}
-    for row in rows:
-        pg = row[2]
-        if not pg or not has_source(row):
-            continue
+    {row number of a variant: [source rows]}, one per ending, first row wins."""
+    def add(group, row):
         ending = ending_of(row)
-        group = donors.setdefault(pg.lower(), {})
-        if ending is not None and ending not in group:
-            group[ending] = row
-    return {pg: list(group.values()) for pg, group in donors.items() if group}
+        if ending is not None and all(ending_of(r) != ending for r in group):
+            group.append(row)
+
+    everything = {}              # pg id -> every source row, for variants above them
+    for row in rows:
+        if row[2] and has_source(row):
+            add(everything.setdefault(row[2].lower(), []), row)
+
+    block = {}                   # pg id -> the source rows just above
+    in_block = {}                # pg id -> was its last row a source row?
+    variants = {}
+    for row in rows:
+        number, sap, pg = row[:3]
+        if not pg:
+            continue
+        key = pg.lower()
+        if has_source(row):
+            if not in_block.get(key):
+                block[key] = []
+            add(block[key], row)
+            in_block[key] = True
+        else:
+            in_block[key] = False
+            sources = block.get(key) or everything.get(key)
+            if sap and sources:
+                variants[number] = list(sources)
+    return variants
 
 
 def combine_results(entries):
     """One Result cell for a row that placed several files (a variant that
-    got all images of its PG ID): failed when one failed."""
+    got all images of its PG ID): failed when one failed. Files with the
+    same outcome share one line: 'OK (from ...): 20570128, 20570128_d1'."""
     kinds = [kind for kind, _, _ in entries]
     kind = "failed" if "failed" in kinds else "ok" if "ok" in kinds else "skipped"
     if len(entries) == 1:
         return kind, entries[0][1]
-    return kind, "; ".join(f"{name}: {text}" for _, text, name in entries)
+    by_text = {}
+    for _, text, name in entries:
+        by_text.setdefault(text, []).append(name)
+    return kind, "; ".join(f"{text}: {', '.join(names)}" for text, names in by_text.items())
 
 
 def is_url(source):
@@ -661,19 +693,21 @@ def prepare(folders, log=print):
 
     # Every image to place: (row number, source, stem, name as listed, PG ID,
     # stem of the picture it copies). A variant row without source gets one
-    # job per image of its PG ID. Variants are not copied here but after
-    # conversion (see image_convert): only their pictures land in
-    # 2_Image_Downloads, once.
+    # job per image of its PG ID; its PG ID field says where they come from
+    # ("20570139, PG_23029680"), for the Result column. Variants are not
+    # copied here but after conversion (see image_convert): only their
+    # pictures land in 2_Image_Downloads, once.
     donors = fill_down(rows, has_source=lambda r: bool(r[4]),
                        ending_of=lambda r: variant_ending(r[1], image_stem(r[1], r[5], r[3])))
     jobs = []
     filled = 0
     for number, sap, pg, image_number, source, new_name in rows:
-        if not source and sap and pg and pg.lower() in donors:
-            for _, donor_sap, _, donor_number, donor_source, donor_name in donors[pg.lower()]:
+        if not source and number in donors:
+            for _, donor_sap, _, donor_number, donor_source, donor_name in donors[number]:
                 donor_stem = image_stem(donor_sap, donor_name, donor_number)
                 ending = variant_ending(donor_sap, donor_stem)
-                jobs.append((number, donor_source, sap + ending, "", pg, donor_stem))
+                jobs.append((number, donor_source, sap + ending, "", f"{donor_sap}, {pg}",
+                             donor_stem))
             filled += 1
         else:
             jobs.append((number, source, image_stem(sap, new_name, image_number), new_name, pg,
