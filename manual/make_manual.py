@@ -267,17 +267,17 @@ NL = {
 
         ("h1", "5  Werken op je eigen harde schijf (aanbevolen)"),
         ("p", "Je persoonsmap staat in Teams en wordt via OneDrive gesynchroniseerd. Dat werkt, maar alles "
-              "wat de tool maakt, moet ook naar SharePoint: één ronde maakt al snel honderden MB aan back-ups "
-              "en zips. Werk je liever lokaal, kopieer dan het programma en je persoonsmap naar je harde schijf."),
+              "wat de tool maakt, moet ook naar SharePoint: één ronde maakt al snel honderden MB aan "
+              "beelden en zips. Werk je liever lokaal, kopieer dan het programma en je persoonsmap naar je harde schijf."),
         ("h2", "Voordelen"),
         ("bullets", [
-            "<b>Sneller.</b> Converteren, back-ups en zips gaan niet eerst via de synchronisatie naar SharePoint.",
+            "<b>Sneller.</b> Converteren en zips gaan niet eerst via de synchronisatie naar SharePoint.",
             "<b>Geen vergrendelde Excel-lijst.</b> In een Teams-map vergrendelt Excel " + code("Rename_list.xlsx")
             + " volledig zolang hij open staat. Lokaal heb je daar veel minder last van.",
             "<b>Geen synchronisatieproblemen</b>, zoals bestanden die nog niet gedownload zijn, conflicten of "
             "mappen die alleen-lezen worden.",
             "<b>Werkt zonder netwerk.</b> Alleen downloaden via links in stap 2 heeft internet nodig.",
-            "<b>De gedeelde Teams-ruimte blijft opgeruimd</b>: geen grote back-up-zips van elke ronde.",
+            "<b>De gedeelde Teams-ruimte blijft opgeruimd</b>: geen grote bestanden van elke ronde.",
         ]),
         ("h2", "Stappenplan"),
         ("steps", [
@@ -443,7 +443,7 @@ NL = {
         ("bullets", [
             "De tool werkt alleen in de map die jij kiest. Hij raakt nooit bestanden van anderen aan.",
             "Niets wordt verwijderd zonder back-up: originelen gaan naar " + code("4_Converted_Done")
-            + ", en voor elke conversie wordt een back-up-zip gemaakt van " + code("2_Image_Downloads") + ".",
+            + ". Er wordt geen back-up-zip meer gemaakt.",
             "Alle meldingen verschijnen onderaan het venster, in het vak <b>Messages</b>. Rood is een fout, "
             "oranje een waarschuwing.",
             "De tool onthoudt je laatst gebruikte map in je eigen Windows-profiel, niet naast het programma. "
@@ -520,17 +520,17 @@ EN = {
         ("h1", "5  Working on your own hard drive (recommended)"),
         ("p", "Your person folder lives in Teams and is synced through OneDrive. That works, but everything "
               "the tool creates has to go to SharePoint as well: one round easily produces hundreds of MB of "
-              "backups and zips. If you prefer to work locally, copy the program and your person folder to "
+              "images and zips. If you prefer to work locally, copy the program and your person folder to "
               "your hard drive."),
         ("h2", "Advantages"),
         ("bullets", [
-            "<b>Faster.</b> Converting, backups and zips do not have to sync to SharePoint first.",
+            "<b>Faster.</b> Converting and zips do not have to sync to SharePoint first.",
             "<b>No locked Excel list.</b> In a Teams folder Excel locks " + code("Rename_list.xlsx")
             + " completely while it is open. Locally this is much less of a problem.",
             "<b>No sync problems</b>, such as files that have not been downloaded yet, conflicts, or folders "
             "that turn read-only.",
             "<b>Works without a network.</b> Only downloading from links in step 2 needs internet.",
-            "<b>The shared Teams space stays tidy</b>: no large backup zips from every round.",
+            "<b>The shared Teams space stays tidy</b>: no large files from every round.",
         ]),
         ("h2", "Step-by-step"),
         ("steps", [
@@ -694,7 +694,7 @@ EN = {
         ("bullets", [
             "The tool only works inside the folder you choose. It never touches anyone else's files.",
             "Nothing is deleted without a backup: originals go to " + code("4_Converted_Done")
-            + ", and a backup zip of " + code("2_Image_Downloads") + " is made before every conversion.",
+            + ". No backup zip is made any more.",
             "All messages appear at the bottom of the window, under <b>Messages</b>. Red is an error, "
             "orange a warning.",
             "The tool remembers your last folder in your own Windows profile, not next to the program. "

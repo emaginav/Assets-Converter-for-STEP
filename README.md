@@ -27,15 +27,21 @@ laptop does not allow this, ask your IT department.
    yet. Click **Open list**: it opens `Rename_list.xlsx` in
    `0_Supplier_Downloads`. Per row of the **Images** sheet, fill in the
    **SAP Code** (and the **PG ID** for variants; both can be pasted from
-   STEP), the **Source**, which is a web address or the name of a file you
-   put in `0_Supplier_Downloads`, and the **New name**: empty for the main
-   image, `_d1`, `_d2`, ... for the others, or a full name such as
-   `14731396_d1`. One source may be on several rows, for several SAP codes.
+   STEP), the **Image number** (0 or empty for the main image, 1, 2, 3 ...
+   for the others) and the **Source**, which is a web address or the name of
+   a file you put in `0_Supplier_Downloads`. The tool makes the name:
+   `14731396`, `14731396_d1`, `14731396_d2`, ... **New name** is only needed
+   for a different name (`14731396_d1`, or just `_d1`); when filled in, it
+   wins. One source may be on several rows, for several SAP codes.
 
    **Variants:** fill in the images for one SAP code of a PG ID only and
    leave **Source** empty on the rows of the other SAP codes of that PG ID.
    They get the same images under their own SAP code (`17206778_d1` becomes
-   `17206767_d1`), and their **Result** says "from PG_…". Save and close the list in Excel
+   `17206767_d1`), and their **Result** says "from PG_…; copied after
+   conversion": only the pictures themselves land in `2_Image_Downloads`
+   (once, however many variants there are), and **Convert images** copies
+   each finished .jpg to the variants. The status line shows them as
+   "To convert: 4 (+132 variants)". Save and close the list in Excel
    (in a Teams folder Excel locks it), then click **Download & rename**.
    Every image lands in `2_Image_Downloads` under its SAP name, and the
    **Result** column says per row what happened.
@@ -80,7 +86,8 @@ laptop does not allow this, ask your IT department.
 3. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
    click **Convert images**. Everything becomes a .jpg with a white
    background. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
-   .heic/.heif and .jpg; of an animated GIF or a multi-page TIFF only the
+   .heic/.heif, .psd (Photoshop: the merged image, 8 bit per channel) and
+   .jpg; of an animated GIF or a multi-page TIFF only the
    first image is used. The originals move to `4_Converted_Done` as a backup, and an
    Excel report is made. Click **Open report** to see per SAP code which
    images are missing (in red).
@@ -117,8 +124,9 @@ laptop does not allow this, ask your IT department.
 
 - The program only works inside the folder you chose. It never touches
   anyone else's files.
-- Nothing is deleted without a backup: originals go to `4_Converted_Done`, and
-  a backup zip of the downloads is made before every conversion.
+- Nothing is deleted without a backup: originals go to `4_Converted_Done`.
+  No backup zip is made any more (up to 1.6 one was made before every
+  conversion); older `Images_backup_….zip` files can be deleted.
 - A file that cannot be converted stays in `2_Image_Downloads`, and the
   messages at the bottom say why.
 - If the folder you pick has no image folders yet, the program offers to
@@ -167,6 +175,13 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.7** (2026-10-21): converts Photoshop files (.psd, from their merged
+  image). New column **Image number** on the Images sheet: with the SAP Code
+  it makes the name (0 -> `14731396`, 1 -> `14731396_d1`), so New name can
+  stay empty. Lists from 1.6 get the column by themselves. Variants are no
+  longer copied into `2_Image_Downloads` as originals (30 variants of a 45 MB
+  PSD took 1.3 GB); the converted .jpg is copied to them instead. No backup
+  zip is made before converting any more.
 - **1.6** (2026-10-21): supplier PDFs. A new PDF sheet in `Rename_list.xlsx`
   (as 'Create DOC name' in `Supplier downloader.xlsm`) and a **Download
   PDFs** button in step 2; the files land in `Assets_downloads\PDF\<type>\<EN, FR or NL>`

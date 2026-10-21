@@ -31,7 +31,8 @@ import asset_guidelines as ag
 import folders as fl
 import supplier_files as sf
 import supplier_pdfs as sp
-from image_convert import AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images
+from image_convert import (AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_images,
+                           load_variants)
 from lyreco_theme import COLORS, resolve_fonts
 from sap_code_report import create_report, latest_report
 from version import APP_NAME, APP_VERSION
@@ -295,7 +296,7 @@ class App(tk.Tk):
         # 3. convert
         row = self._card(steps, "3", "Convert images",
                          "Put the downloaded images in 2_Image_Downloads first (.png, .webp, "
-                         ".avif, .tif, .gif, .bmp, .heic or .jpg). Everything is "
+                         ".avif, .tif, .gif, .bmp, .heic, .psd or .jpg). Everything is "
                          "converted to .jpg with a white background, then checked against the "
                          "Lyreco Asset Guidelines. An Excel report shows "
                          "which images are missing per SAP code and which break the guidelines.")
@@ -437,6 +438,9 @@ class App(tk.Tk):
             waiting = fl.count_files(f.downloads, IMAGE_EXTS)
             converted = fl.count_files(f.converted, {".jpg"})
             zips = fl.count_files(f.zips, {".zip"})
+            variants = len(load_variants(f))
+            if variants:
+                waiting = f"{waiting} (+{variants} variants)"
             self.status_text.set(
                 f"Supplier images: {supplier}     ·     To convert: {waiting}     ·     "
                 f"Ready to zip: {converted}     ·     Zips to upload: {zips}")
@@ -541,14 +545,18 @@ class App(tk.Tk):
             if stats is None:
                 return ("info", f"Fill in {sf.LIST_NAME} in 0_Supplier_Downloads first "
                                 "(click 'Open list'), then try again."), False
+            placed = stats["ok"] - stats["variants"]
+            variants = (f"\n\n{stats['variants']} variant image(s) get their picture as .jpg "
+                        "when you convert." if stats["variants"] else "")
             if stats["failed"]:
                 return ("warn", f"{len(stats['failed'])} row(s) failed and "
-                                f"{stats['ok']} image(s) were placed in 2_Image_Downloads.\n\n"
-                                f"The Result column in {stats['result_file'].name} says why."), \
+                                f"{placed} image(s) were placed in 2_Image_Downloads.\n\n"
+                                f"The Result column in {stats['result_file'].name} says why."
+                                + variants), \
                     self._outcome(stats["ok"] + stats["skipped"], len(stats["failed"]))
-            return ("info", f"{stats['ok']} image(s) placed in 2_Image_Downloads"
+            return ("info", f"{placed} image(s) placed in 2_Image_Downloads"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
-                            + ".\n\nNext: step 3, Convert images."), True
+                            + "." + variants + "\n\nNext: step 3, Convert images."), True
 
         self._run("Download & rename", work, "2")
 
@@ -726,14 +734,14 @@ def self_test(result_file):
         sf.make_template(f)
         wb = load_workbook(sf.list_path(f))
         # Variant 444 has no source and gets the two images of its PG ID.
-        for r, row in enumerate([("", "", "24-185_d0.png", "111.jpg"),
-                                 ("", "", "24-185_d0.png", "222_d1.jpg"),
-                                 ("", "", "24-185_d0.png", "222_d1.jpg"),
-                                 ("333", "PG_1", "24-185_d0.png", ""),
-                                 ("333", "PG_1", "24-185_d0.png", "_d1"),
-                                 ("444", "PG_1", "", "")], start=2):
+        for r, row in enumerate([("", "", "", "24-185_d0.png", "111.jpg"),
+                                 ("", "", "", "24-185_d0.png", "222_d1.jpg"),
+                                 ("", "", "", "24-185_d0.png", "222_d1.jpg"),
+                                 ("333", "PG_1", 0, "24-185_d0.png", ""),
+                                 ("333", "PG_1", 1, "24-185_d0.png", ""),
+                                 ("444", "PG_1", "", "", "")], start=2):
             for c, value in enumerate(row, start=1):
-                wb[sf.IMAGES_SHEET].cell(row=r, column=c, value=value or None)
+                wb[sf.IMAGES_SHEET].cell(row=r, column=c, value=None if value == "" else value)
         # A PDF row, a "PDF" that is really a web page (refused), and variant
         # 556 that gets the document of its PG ID.
         (f.supplier / "sheet.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
@@ -746,10 +754,12 @@ def self_test(result_file):
                 wb[sf.PDF_SHEET].cell(row=r, column=c, value=value or None)
         wb.save(sf.list_path(f))
         renamed = sf.prepare(f, log=lambda _: None)
+        # The variant's pictures are not placed, but copied after conversion.
         rename_ok = (renamed is not None and renamed["ok"] == 6 and renamed["skipped"] == 1
+                     and renamed["variants"] == 2
                      and all((f.downloads / n).exists() for n in
-                             ["111.png", "222_d1.png", "333.png", "333_d1.png", "444.png",
-                              "444_d1.png"])
+                             ["111.png", "222_d1.png", "333.png", "333_d1.png"])
+                     and not (f.downloads / "444.png").exists()
                      and (f.supplier_done / "24-185_d0.png").exists())
         lines.append(f"rename: {'ok' if rename_ok else renamed}")
         pdfs = sp.prepare_pdfs(f, log=lambda _: None)
@@ -766,6 +776,11 @@ def self_test(result_file):
                 lines.append(f"FAIL cannot write .{ext}: {e}")
                 ok = False
         stats = convert_images(f, log=lambda _: None)
+        variants_ok = (stats is not None and stats["variants"] == 2
+                       and (f.converted / "444.jpg").exists()
+                       and (f.converted / "444_d1.jpg").exists() and not load_variants(f))
+        lines.append(f"variants: {'ok' if variants_ok else stats and stats['variants']}")
+        ok = ok and variants_ok
         report = create_report(f, log=lambda _: None)
         zips = batch_zip_files(f, log=lambda _: None)
         lines.append(f"avif support: {AVIF_SUPPORTED}, heic support: {HEIC_SUPPORTED}")

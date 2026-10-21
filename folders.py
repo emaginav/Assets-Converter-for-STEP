@@ -31,6 +31,7 @@ ZIPS_DONE = "DONE"
 CONVERTED_DONE = "4_Converted_Done"
 UPLOADED = "5_Uploaded"
 PDFS = "PDF"            # next to the Images folder, not inside it
+VARIANTS_FILE = "variants_pending.json"
 
 
 class Folders:
@@ -47,6 +48,8 @@ class Folders:
         self.converted_done = self.images / CONVERTED_DONE
         self.uploaded = self.images / UPLOADED
         self.pdfs = self.images.parent / PDFS
+        # Variants that get their picture after the next conversion.
+        self.variants_file = self.supplier / VARIANTS_FILE
 
     def all(self):
         # supplier_done and pdfs are left out: they are made when first used,

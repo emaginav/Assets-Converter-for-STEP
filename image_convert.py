@@ -1,5 +1,5 @@
 """
-Converts all .avif, .png, .webp, .tif/.tiff, .gif, .bmp and .heic/.heif files
+Converts all .avif, .png, .webp, .tif/.tiff, .gif, .bmp, .heic/.heif and .psd files
 from 2_Image_Downloads/ to .jpg with a white background (instead of
 transparency), at maximum quality and without changing the resolution.
 Existing .jpg files are simply copied along. The result goes into
@@ -14,8 +14,15 @@ Ported from convert_to_jpg.py in the new-person template. The rules are the
 same; the difference is that paths come in as a Folders object and messages go
 to a `log` function, so the app can show them in its window.
 
-If there is anything to process, a zip backup of the source folder is made
-first. If 2_Image_Downloads/ is empty, nothing happens and no backup is made.
+No backup zip is made: the originals themselves go to 4_Converted_Done/,
+and a zip of every round only filled the synced Teams folder.
+
+Variants (SAP codes of one PG ID) are not placed in 2_Image_Downloads/ by
+step 2: a 45 MB PSD copied for 30 variants is 1.3 GB for one picture. Step 2
+writes down which variant gets which picture instead (variants_pending.json
+in 0_Supplier_Downloads/), and after converting, the finished .jpg is copied
+under each variant's name. A variant whose picture is not converted yet
+waits for the next round.
 
 After successful processing, the original file is moved from
 2_Image_Downloads/ to 4_Converted_Done/. This leaves 2_Image_Downloads/ empty
@@ -33,9 +40,8 @@ skipped and logged as duplicates.
 """
 
 import io
+import json
 import shutil
-import time
-import zipfile
 from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
@@ -61,8 +67,10 @@ HEIC_SUPPORTED = ".heic" in Image.registered_extensions()
 
 JPEG_QUALITY = 100
 
+# .psd: Pillow reads the merged image Photoshop stores next to the layers
+# (8 bit per channel; a 16-bit PSD fails and stays in 2_Image_Downloads).
 SUPPORTED_CONVERT_EXTS = {".avif", ".png", ".webp", ".tif", ".tiff", ".gif",
-                          ".bmp", ".heic", ".heif"}
+                          ".bmp", ".heic", ".heif", ".psd"}
 COPY_EXTS = {".jpg", ".jpeg"}
 IMAGE_EXTS = SUPPORTED_CONVERT_EXTS | COPY_EXTS
 
@@ -71,24 +79,60 @@ IMAGE_EXTS = SUPPORTED_CONVERT_EXTS | COPY_EXTS
 # version is used: an existing .jpg always takes priority (it is copied, not
 # recompressed), followed by the lossless formats, then the lossy ones, and
 # last the formats that are rarely a good product image (GIF, BMP).
-EXTENSION_PRIORITY = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp",
+EXTENSION_PRIORITY = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".psd", ".webp",
                       ".heic", ".heif", ".avif", ".gif", ".bmp"]
 
 _SRGB_PROFILE = ImageCms.createProfile("sRGB")
 
 
-def make_backup(folders, log):
-    timestamp = time.strftime("%Y%m%d_%H%M%S")
-    backup_zip = folders.images / f"Images_backup_{timestamp}.zip"
-    log(f"Creating backup: {backup_zip.name} ...")
+def load_variants(folders):
+    """{variant stem: stem of the picture it gets} still waiting to be copied."""
+    try:
+        return json.loads(folders.variants_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
-    files_to_backup = [p for p in folders.downloads.iterdir() if p.is_file()]
 
-    with zipfile.ZipFile(backup_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for src_path in files_to_backup:
-            zf.write(src_path, arcname=src_path.name)
+def save_variants(folders, variants):
+    if variants:
+        folders.variants_file.parent.mkdir(parents=True, exist_ok=True)
+        folders.variants_file.write_text(json.dumps(variants, indent=1, sort_keys=True),
+                                         encoding="utf-8")
+    else:
+        folders.variants_file.unlink(missing_ok=True)
 
-    log(f"Backup done ({len(files_to_backup)} files)")
+
+def add_variants(folders, variants):
+    """Step 2: these variants get these pictures after the next conversion.
+    A later round's choice for the same variant replaces an earlier one."""
+    if variants:
+        save_variants(folders, {**load_variants(folders), **variants})
+
+
+def copy_variants(folders, log):
+    """Copies each converted picture to the variants waiting for it, as
+    <variant>.jpg in 1_Converted_images. A new copy replaces an older one, as
+    a new download does. Returns (copied, still waiting)."""
+    variants = load_variants(folders)
+    copied = 0
+    for variant, donor in sorted(variants.items()):
+        src = folders.converted / (donor + ".jpg")
+        if not src.exists():
+            continue
+        try:
+            shutil.copy2(src, folders.converted / (variant + ".jpg"))
+        except Exception as e:
+            log(f"ERROR copying {src.name} to variant {variant}.jpg: {e}")
+            continue
+        del variants[variant]
+        copied += 1
+    save_variants(folders, variants)
+    if copied:
+        log(f"Variants: {copied} picture(s) copied to their variants' SAP codes")
+    if variants:
+        log(f"NOTE: {len(variants)} variant(s) wait for a picture that is not converted yet: "
+            + ", ".join(sorted(set(variants.values()))[:10]))
+    return copied, len(variants)
 
 
 def has_transparency(img):
@@ -217,6 +261,7 @@ def convert_images(folders, keep_originals=False, log=print):
         "moved": 0,
         "failed": [],
         "move_failed": [],
+        "variants": 0,
     }
 
     all_source_files = [
@@ -224,7 +269,9 @@ def convert_images(folders, keep_originals=False, log=print):
         if p.is_file() and p.suffix.lower() in IMAGE_EXTS
     ]
 
-    if not all_source_files:
+    # Variants can still be waiting for a picture converted in an earlier
+    # round, so an empty 2_Image_Downloads is not always nothing to do.
+    if not all_source_files and not load_variants(folders):
         log(f"No images found in {folders.downloads.name} - nothing to do.")
         return None
 
@@ -234,10 +281,6 @@ def convert_images(folders, keep_originals=False, log=print):
         log("WARNING: no HEIC support on this machine; .heic files will fail.")
 
     log(f"{len(all_source_files)} source files found in {folders.downloads.name}")
-
-    # Only make the backup here: with an empty source folder there is nothing
-    # to process and a zip with 0 files is pointless.
-    make_backup(folders, log)
 
     by_stem = {}
     for p in all_source_files:
@@ -290,6 +333,8 @@ def convert_images(folders, keep_originals=False, log=print):
             for dup in duplicates:
                 move_to_done(dup, folders, stats, log)
 
+    stats["variants"], _ = copy_variants(folders, log)
+
     total_in_output = len(list(folders.converted.glob("*.jpg")))
     remaining = [
         f for f in folders.downloads.iterdir()
@@ -306,6 +351,8 @@ def convert_images(folders, keep_originals=False, log=print):
     log(f"  .jpg  copied            : {stats['copied_jpg']}")
     log(f"  replaced (new version)  : {stats['overwritten']}")
     log(f"  skipped (duplicate)     : {stats['skipped_duplicate']}")
+    if stats["variants"]:
+        log(f"  copied to variants      : {stats['variants']}")
     log(f"  originals moved         : {stats['moved']}")
     log(f"  failed                  : {len(stats['failed'])}")
     for name, error in stats["failed"]:
