@@ -85,7 +85,9 @@ laptop does not allow this, ask your IT department.
    becomes `Images` and the `PDF` sheet is added.
 3. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
    click **Convert images**. Everything becomes a .jpg with a white
-   background. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
+   background. An image larger than 3000 px on its longest side (the Asset
+   Guidelines' maximum) is scaled down to 3000 px, keeping its proportions;
+   smaller images keep their size. It reads .png, .webp, .avif, .tif/.tiff, .gif, .bmp,
    .heic/.heif, .psd (Photoshop: the merged image, 8 bit per channel) and
    .jpg; of an animated GIF or a multi-page TIFF only the
    first image is used. The originals move to `4_Converted_Done` as a backup, and an
@@ -175,6 +177,9 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.7.1** (2026-10-21): images larger than 3000 px on their longest side
+  are scaled down to 3000 px during conversion, instead of only being
+  reported. A .jpg that is too large is re-encoded instead of copied.
 - **1.7** (2026-10-21): converts Photoshop files (.psd, from their merged
   image). New column **Image number** on the Images sheet: with the SAP Code
   it makes the name (0 -> `14731396`, 1 -> `14731396_d1`), so New name can

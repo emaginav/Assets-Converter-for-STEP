@@ -1,7 +1,10 @@
 """
 Converts all .avif, .png, .webp, .tif/.tiff, .gif, .bmp, .heic/.heif and .psd files
 from 2_Image_Downloads/ to .jpg with a white background (instead of
-transparency), at maximum quality and without changing the resolution.
+transparency), at maximum quality. An image whose longest side is above
+3000 px (the Lyreco Asset Guidelines' maximum) is scaled down to 3000 px,
+keeping its proportions; smaller images keep their size. A .jpg that is too
+large is therefore re-encoded instead of copied.
 Existing .jpg files are simply copied along. The result goes into
 1_Converted_images/.
 
@@ -45,6 +48,8 @@ import shutil
 from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
+
+from asset_guidelines import MAX_LONGEST_SIDE
 
 try:
     # Registers AVIF support with older Pillow versions (pip install
@@ -199,6 +204,13 @@ def convert_to_white_jpg(src_path, dst_path):
         else:
             rgb_img = img.convert("RGB")
 
+        # After flattening, so the white background is resampled along with
+        # the product instead of the transparent edge turning grey.
+        resized = max(rgb_img.size) > MAX_LONGEST_SIDE
+        if resized:
+            rgb_img = ImageOps.contain(rgb_img, (MAX_LONGEST_SIDE, MAX_LONGEST_SIDE),
+                                       Image.Resampling.LANCZOS)
+
         save_kwargs = {
             "quality": JPEG_QUALITY,
             "subsampling": 0,
@@ -210,6 +222,18 @@ def convert_to_white_jpg(src_path, dst_path):
             save_kwargs["dpi"] = dpi
 
         rgb_img.save(dst_path, "JPEG", **save_kwargs)
+        return rgb_img.size if resized else None
+
+
+def too_large(path):
+    """True when the longest side is above the maximum; reads only the header.
+    The EXIF rotation does not matter: it swaps width and height, not the
+    longest side."""
+    try:
+        with Image.open(path) as img:
+            return max(img.size) > MAX_LONGEST_SIDE
+    except Exception:
+        return False   # the copy below reports what is wrong with it
 
 
 def unique_target(directory, filename):
@@ -262,6 +286,7 @@ def convert_images(folders, keep_originals=False, log=print):
         "failed": [],
         "move_failed": [],
         "variants": 0,
+        "resized": 0,           # scaled down to MAX_LONGEST_SIDE
     }
 
     all_source_files = [
@@ -308,18 +333,22 @@ def convert_images(folders, keep_originals=False, log=print):
 
         ext = src_path.suffix.lower()
         try:
-            if ext in COPY_EXTS:
+            new_size = None
+            if ext in COPY_EXTS and not too_large(src_path):
                 shutil.copy2(src_path, dst_path)
                 stats["copied_jpg"] += 1
             else:
-                convert_to_white_jpg(src_path, dst_path)
+                new_size = convert_to_white_jpg(src_path, dst_path)
                 stats["converted"][ext] = stats["converted"].get(ext, 0) + 1
+            if new_size:
+                stats["resized"] += 1
+            note = f"  (scaled down to {new_size[0]}x{new_size[1]} px)" if new_size else ""
 
             if replaces_existing:
                 stats["overwritten"] += 1
-                log(f"REPLACED: {src_path.name} -> {dst_path.name} (new version)")
+                log(f"REPLACED: {src_path.name} -> {dst_path.name} (new version){note}")
             else:
-                log(f"OK: {src_path.name} -> {dst_path.name}")
+                log(f"OK: {src_path.name} -> {dst_path.name}{note}")
             succeeded = True
         except Exception as e:
             stats["failed"].append((src_path.name, str(e)))
@@ -349,6 +378,8 @@ def convert_images(folders, keep_originals=False, log=print):
         if ext in stats["converted"]:
             log(f"  {ext:<5} -> .jpg converted : {stats['converted'][ext]}")
     log(f"  .jpg  copied            : {stats['copied_jpg']}")
+    if stats["resized"]:
+        log(f"  scaled down to {MAX_LONGEST_SIDE} px : {stats['resized']}")
     log(f"  replaced (new version)  : {stats['overwritten']}")
     log(f"  skipped (duplicate)     : {stats['skipped_duplicate']}")
     if stats["variants"]:
