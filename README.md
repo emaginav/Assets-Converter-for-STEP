@@ -1,4 +1,4 @@
-# Image Converter for STEP
+# Assets Converter for STEP
 
 Version 1.8
 
@@ -11,8 +11,10 @@ buttons instead of a terminal. No Python is needed on the computer that runs it.
 
 ### Start
 
-Double-click `Image_Converter_for_STEP_v1.8.exe` (the number is the
-version; use the highest one you have). The first time, Windows may show
+Double-click `Assets_Converter_for_STEP.exe`, from
+`PRODUCT CONTENT\___TOOLS\Assets Converter for STEP`, where the manual and
+the quick guide are too. The version is in the top right of the window. The
+first time, Windows may show
 a blue "Windows protected your PC" screen, because the program is not signed
 by a software publisher. Click **More info**, then **Run anyway**. If your
 laptop does not allow this, ask your IT department.
@@ -206,6 +208,7 @@ keeps the files for a while.
 | `zip_batches.py` | Zipping and moving to DONE, ported from `ZIP_file_400.py`; also the PDF zips. |
 | `folders.py` | The folder layout, and finding it from whatever folder was picked. |
 | `lyreco_theme.py` | Lyreco colours and fonts, from STEP Content Studio. |
+| `assets/` | The white Lyreco logo in the window's header; the spec packs it into the exe. |
 | `version.py` | The version number, in one place. |
 
 The rules are the same as in the scripts of the `new-person` template. A
@@ -222,7 +225,7 @@ change to one belongs in the other too, or the two will drift apart.
   `self_test()` in `app.py`.
 - **Build the exe:** double-click `build_exe.bat`. It sets up a clean build
   environment in `%LOCALAPPDATA%\ImageConverterSTEP-build` (outside OneDrive
-  on purpose), builds `dist\Image_Converter_for_STEP_v<version>.exe` (the
+  on purpose), builds `dist\Assets_Converter_for_STEP_v<version>.exe` (the
   version from `version.py`), and then runs a self-test that converts one
   image of every format. The build is good when the self-test says **PASS**.
   Earlier versions in `dist\` stay as they are.
@@ -236,18 +239,32 @@ change to one belongs in the other too, or the two will drift apart.
   keyboard. The script warns when a quick guide runs over one page; shorten
   its text then. Double-click `manual\make_manual.bat`:
   it writes the PDFs to the `manual` folder itself. Read them through, then
-  copy them to `___TOOLS\Image Converter for STEP\Handleiding_Collect_Assets`
-  for the users yourself. The version
+  copy them to `___TOOLS\Assets Converter for STEP`, next to the exe, for
+  the users yourself. The version
   number comes from `version.py`; the text is in the script, so change it there
-  when the tool changes. `manual\app.png` is the screenshot of the window.
+  when the tool changes.
+- **Screenshots:** `py manual\make_screenshots.py` (the system Python, which
+  has pywin32; Excel must be installed) runs a demo round for a made-up
+  "Jan Peeters" and writes `manual\app.png` and the screenshots in
+  `manual\shots` (the tool, Excel, Explorer, message boxes). The tool, Excel
+  and Explorer appear on screen for a minute: do not touch the mouse or
+  keyboard meanwhile. Run it when the window changes, then make the manual
+  and the presentation (`py manual\one_pager\make_presentation_pptx.py`)
+  again.
 
 Each user's last-used folder is stored in
 `%APPDATA%\ImageConverterSTEP\settings.json`, not next to the exe, so the exe
-can sit in a shared folder.
+can sit in a shared folder. That folder, the build folder and some temp
+names keep the tool's first name, Image Converter: renaming the settings
+folder would make every colleague pick their folder again.
 
 ## Version history
 
-- **1.8** (2026-10-22): PDF names for STEP upload or for RPA transfer, chosen
+- **1.8** (2026-10-22): the tool is now called **Assets Converter for STEP**
+  (it does documents too, not only images); the exe, manual, quick guide,
+  one-pager and presentation carry the new name. The Lyreco logo is in the
+  top left of the window, the name centred between logo and version. PDF
+  names for STEP upload or for RPA transfer, chosen
   in step 2. RPA transfer names the documents by SAP code only
   (`14731396.pdf`, in the same type and language folder) and renames full
   STEP names already in the PDF folder, replacing `Rename-PdfToSapCode.ps1`.

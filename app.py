@@ -1,5 +1,5 @@
 """
-Image Converter for STEP: a small window around the image workflow, for
+Assets Converter for STEP: a small window around the image workflow, for
 people who should not need a terminal or Python.
 
 Pick your folder, then click through the steps:
@@ -67,6 +67,14 @@ def save_settings(settings):
         path.write_text(json.dumps(settings, indent=2), encoding="utf-8")
     except Exception:
         pass  # forgetting the last folder is not worth an error message
+
+
+def logo_path():
+    """The header logo. In the exe it sits in PyInstaller's unpack folder
+    (see the spec's datas), which only the self-test of the built exe can
+    check."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / "assets" / "lyreco_logo_negative.png"
 
 
 def open_in_explorer(path):
@@ -181,6 +189,18 @@ class App(tk.Tk):
               background=[("disabled", c["bg"]), ("active", c["primary_muted"])],
               foreground=[("disabled", c["primary_muted"])])
 
+    @staticmethod
+    def _logo(height):
+        """The white Lyreco logo at `height` pixels, or None when the file is
+        missing: the window works without it."""
+        try:
+            from PIL import Image, ImageTk
+            img = Image.open(logo_path())
+            width = round(img.width * height / img.height)
+            return ImageTk.PhotoImage(img.resize((width, height), Image.LANCZOS))
+        except Exception:
+            return None
+
     def _card(self, parent, step, title, hint=None):
         card = ttk.Frame(parent, style="Card.TFrame", padding=(16, 12))
         card.pack(fill="x", pady=(0, 10))
@@ -258,10 +278,18 @@ class App(tk.Tk):
         header = tk.Frame(self, bg=c["primary"])
         header.pack(fill="x")
         tk.Frame(header, bg=c["accent2"], height=4).pack(fill="x", side="bottom")
-        tk.Label(header, text=APP_NAME, bg=c["primary"], fg="white",
-                 font=(self.font, 16, "bold")).pack(side="left", padx=20, pady=14)
-        tk.Label(header, text=f"version {APP_VERSION}", bg=c["primary"], fg=c["primary_muted"],
-                 font=(self.font, 9)).pack(side="right", padx=20)
+        # Logo left, version right, the name centred between them: a grid,
+        # because pack would centre the name in what is left after the logo.
+        bar = tk.Frame(header, bg=c["primary"])
+        bar.pack(fill="x", padx=20, pady=10)
+        bar.columnconfigure(1, weight=1)
+        self.logo_image = self._logo(int(34 * self.scale))
+        if self.logo_image:
+            tk.Label(bar, image=self.logo_image, bg=c["primary"]).grid(row=0, column=0, sticky="w")
+        tk.Label(bar, text=APP_NAME, bg=c["primary"], fg="white",
+                 font=(self.font, 16, "bold")).grid(row=0, column=1)
+        tk.Label(bar, text=f"version {APP_VERSION}", bg=c["primary"], fg=c["primary_muted"],
+                 font=(self.font, 9)).grid(row=0, column=2, sticky="e")
 
         body = tk.Frame(self, bg=c["bg"])
         body.pack(fill="both", expand=True, padx=20, pady=16)
@@ -1036,6 +1064,10 @@ def self_test(result_file):
         lines.append(f"report: {report is not None}, zips: {len(zips)}")
         ok = (ok and AVIF_SUPPORTED and HEIC_SUPPORTED and stats and not stats["failed"]
               and report and len(zips) == 1)
+    # The header logo is a data file the spec must pack; a missing one only
+    # shows as an empty corner, so it is checked here.
+    lines.append(f"logo: {'ok' if logo_path().is_file() else 'missing'}")
+    ok = ok and logo_path().is_file()
     lines.insert(0, "PASS" if ok else "FAIL")
     Path(result_file).write_text("\n".join(lines), encoding="utf-8")
     return 0 if ok else 1

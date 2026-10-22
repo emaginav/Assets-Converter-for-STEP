@@ -1,6 +1,6 @@
 """
-Builds the stakeholder presentation of Image Converter for STEP: a landscape
-deck of ten slides, one file per language (EN and NL), next to this script.
+Builds the stakeholder presentation of Assets Converter for STEP: a landscape
+deck of thirteen slides, one file per language (EN and NL), next to this script.
 
     python make_presentation_pptx.py
 
@@ -23,6 +23,8 @@ from pptx.util import Emu, Inches, Pt
 
 HERE = Path(__file__).resolve().parent
 SHOT = HERE.parent / "app.png"
+# Screenshots of a demo round, made by manual/make_screenshots.py.
+SHOTS = HERE.parent / "shots"
 # The Lyreco logo, rendered to PNG from the design system's
 # logo/Lyreco_logo_positive.svg and Lyreco_logo_negative.svg.
 LOGO_ON_WHITE = HERE / "lyreco_logo_positive.png"
@@ -64,15 +66,15 @@ TEXT = {
                 "renames supplier images and documents, converts them to the Lyreco standard, checks them "
                 "against the Asset Guidelines and packs them for upload.",
         "facts": [("1", "program with buttons"), ("5", "steps per round"), ("0", "Python, terminal or macros")],
-        "page": "Image Converter for STEP · version " + V,
+        "page": "Assets Converter for STEP · version " + V,
 
         "steps_kicker": "HOW IT WORKS",
         "steps_title": "One round in five steps",
         "steps": [
             ("Choose your folder", "Pick your own person folder once. The tool remembers it and shows how "
              "many images wait at each stage.", "Assets_downloads\\Images"),
-            ("Download & rename", "Fill in Rename_list.xlsx: per row a SAP code, an image number and a link "
-             "or supplier file. Documents go on the PDF sheet. Archive list empties it after the round.",
+            ("Download & rename", "Fill in Rename_list.xlsx: per row a SAP code, an Image number and a link "
+             "or the supplier's file name. Documents go on the PDF sheet. Archive list empties it after the round.",
              "2_Image_Downloads\nPDF\\<type>\\<language>"),
             ("Convert images", "Everything becomes a .jpg with a white background, checked against the Asset "
              "Guidelines. An Excel report shows what is missing.", "1_Converted_images\n+ Excel report"),
@@ -82,14 +84,15 @@ TEXT = {
              "zips that still need uploading remain.", "…\\DONE"),
         ],
         "result": "RESULT",
+        "sheet": "sheet",
         "steps_note": "A step turns green when it is done, and orange with a count such as 84/87 when only "
                       "part of it succeeded.",
 
         "img_kicker": "STEP 2 · THE EXCEL LIST",
         "img_title": "One row per image, the tool does the naming",
-        "img_sub": "Paste SAP Code and PG ID from STEP, add the image number and a link or a supplier file. "
+        "img_sub": "Paste SAP Code and PG ID, add the Image number and a link or the supplier's file name. "
                    "The Result column says per row what happened.",
-        "img_rules": [("Image number", "0 = main image, 1 = _d1, 2 = _d2 …"),
+        "img_rules": [("Image number", "0 or empty = main image, 1 = _d1, 2 = _d2 …"),
                       ("Real extension", "a PNG stays .png, so it is converted properly"),
                       ("Webshop links", "the full-size original instead of a resized copy"),
                       ("Nothing overwritten", "a SAP name that is already there is skipped")],
@@ -132,7 +135,7 @@ TEXT = {
                    ("Completeness", "missing images per SAP code")],
         "q_table_h": "Report · sheet Warnings (example)",
 
-        "fmt_kicker": "STEP 3 · CONVERSION",
+        "fmt_kicker": "STEP 3 · CONVERTING THE IMAGE FORMAT",
         "fmt_title": "Every common format in, one standard out",
         "fmt_out": ".jpg\nRGB · white background",
         "fmt_note": "Transparent backgrounds become white. Photoshop files are read from their merged image.",
@@ -171,12 +174,31 @@ TEXT = {
         ],
         "tidy_note": "Clean up deletes for good, not to the Recycle Bin. In Teams, SharePoint's recycle bin "
                      "keeps the files for a while.",
+        "tidy_shots": ["Clean up: two folders ticked, with their size", "The question before anything is deleted"],
+
+        "xl_kicker": "STEP 2 · IN EXCEL",
+        "xl_title": "The list after a round, as you see it in Excel",
+        "xl_shots": ["Images sheet after Download & rename: green is done, red says why not",
+                     "PDF sheet after Download PDFs: DOC name shows the name, Result the folder"],
+
+        "tool_kicker": "STEP 2 AND 5 · IN THE TOOL",
+        "tool_title": "Buttons, choices and folders",
+        "tool_shots": ["Step 2: the PDF buttons and the choice STEP upload or RPA transfer",
+                       "Step 5: tick what you uploaded, images and PDFs",
+                       "PDF\\Technical Sheet\\NL: documents with their STEP name, and DONE",
+                       "PDF\\ZIP after Make PDF zips, and DONE for uploaded zips"],
+
+        "conv_kicker": "STEP 3 · AFTER CONVERTING",
+        "conv_title": "Notes for information, not a stop sign",
+        "conv_shots": ["The messages: per image what the guidelines note",
+                       "Only notes: an information message, not a warning",
+                       "The report, Warnings sheet: the notes per image"],
 
         "end_title": "Get started",
         "end": [("One .exe file", "No installation and no Python. Copy it anywhere: a desktop, Teams or "
                  "OneDrive."),
-                ("Manual and quick guide", "In Dutch and English, in ___TOOLS\\Image Converter for STEP\\"
-                 "Handleiding_Collect_Assets."),
+                ("Manual and quick guide", "In Dutch and English, next to the exe in ___TOOLS\\Assets "
+                 "Converter for STEP."),
                 ("Your own folder", "Each person picks their folder once; the tool remembers it per user.")],
     },
     "NL": {
@@ -185,15 +207,15 @@ TEXT = {
                 "downloadt en hernoemt beelden en documenten van leveranciers, zet ze om naar de "
                 "Lyreco-standaard, toetst ze aan de Asset Guidelines en verpakt ze voor de upload.",
         "facts": [("1", "programma met knoppen"), ("5", "stappen per ronde"), ("0", "Python, terminal of macro's")],
-        "page": "Image Converter for STEP · versie " + V,
+        "page": "Assets Converter for STEP · versie " + V,
 
         "steps_kicker": "ZO WERKT HET",
         "steps_title": "Eén ronde in vijf stappen",
         "steps": [
             ("Kies je map", "Kies één keer je eigen persoonsmap. De tool onthoudt ze en toont hoeveel "
              "beelden er per stap wachten.", "Assets_downloads\\Images"),
-            ("Downloaden & hernoemen", "Vul Rename_list.xlsx in: per rij een SAP-code, een beeldnummer en "
-             "een link of leveranciersbestand. Documenten op het tabblad PDF. Archive list maakt hem leeg.",
+            ("Downloaden & hernoemen", "Vul Rename_list.xlsx in: per rij een SAP-code, een Image number en "
+             "een link of leveranciersbestandsnaam. Documenten op het tabblad PDF. Archive list maakt hem leeg.",
              "2_Image_Downloads\nPDF\\<type>\\<taal>"),
             ("Beelden omzetten", "Alles wordt een .jpg met witte achtergrond, getoetst aan de Asset "
              "Guidelines. Een Excel-rapport toont wat ontbreekt.", "1_Converted_images\n+ Excel-rapport"),
@@ -203,14 +225,15 @@ TEXT = {
              "Alleen wat nog moet, blijft staan.", "…\\DONE"),
         ],
         "result": "RESULTAAT",
+        "sheet": "tabblad",
         "steps_note": "Een stap wordt groen als hij klaar is, en oranje met een telling zoals 84/87 als maar "
                       "een deel gelukt is.",
 
         "img_kicker": "STAP 2 · DE EXCEL-LIJST",
         "img_title": "Eén rij per beeld, de tool zorgt voor de naam",
-        "img_sub": "Plak SAP Code en PG ID uit STEP, vul het beeldnummer in en een link of een "
-                   "leveranciersbestand. De kolom Result zegt per rij wat er gebeurd is.",
-        "img_rules": [("Beeldnummer", "0 = hoofdbeeld, 1 = _d1, 2 = _d2 …"),
+        "img_sub": "Plak SAP Code en PG ID, vul het Image number in en een link of een "
+                   "leveranciersbestandsnaam. De kolom Result zegt per rij wat er gebeurd is.",
+        "img_rules": [("Image number", "0 of leeg = hoofdbeeld, 1 = _d1, 2 = _d2 …"),
                       ("Echte extensie", "een PNG blijft .png en wordt dus correct omgezet"),
                       ("Webshoplinks", "het origineel op volle grootte, geen verkleinde kopie"),
                       ("Niets overschreven", "een SAP-naam die er al is, wordt overgeslagen")],
@@ -253,7 +276,7 @@ TEXT = {
                    ("Volledigheid", "ontbrekende beelden per SAP-code")],
         "q_table_h": "Rapport · tabblad Warnings (voorbeeld)",
 
-        "fmt_kicker": "STAP 3 · OMZETTEN",
+        "fmt_kicker": "STAP 3 · AFBEELDINGSFORMAAT OMZETTEN",
         "fmt_title": "Elk gangbaar formaat in, één standaard uit",
         "fmt_out": ".jpg\nRGB · witte achtergrond",
         "fmt_note": "Transparante achtergronden worden wit. Photoshop-bestanden worden gelezen via hun "
@@ -293,12 +316,31 @@ TEXT = {
         ],
         "tidy_note": "Clean up verwijdert definitief, niet naar de prullenbak. In Teams houdt de prullenbak van "
                      "SharePoint de bestanden nog een tijd bij.",
+        "tidy_shots": ["Clean up: twee mappen aangevinkt, met hun grootte", "De vraag voor er iets verwijderd wordt"],
+
+        "xl_kicker": "STAP 2 · IN EXCEL",
+        "xl_title": "De lijst na een ronde, zoals je hem in Excel ziet",
+        "xl_shots": ["Tabblad Images na Download & rename: groen is gelukt, rood zegt waarom niet",
+                     "Tabblad PDF na Download PDFs: DOC name toont de naam, Result de map"],
+
+        "tool_kicker": "STAP 2 EN 5 · IN DE TOOL",
+        "tool_title": "Knoppen, keuzes en mappen",
+        "tool_shots": ["Stap 2: de PDF-knoppen en de keuze STEP upload of RPA transfer",
+                       "Stap 5: vink aan wat je opgeladen hebt, beelden en PDF's",
+                       "PDF\\Technical Sheet\\NL: documenten met hun STEP-naam, en DONE",
+                       "PDF\\ZIP na Make PDF zips, en DONE voor opgeladen zips"],
+
+        "conv_kicker": "STAP 3 · NA HET OMZETTEN",
+        "conv_title": "Meldingen ter info, geen stopbord",
+        "conv_shots": ["De meldingen: per beeld wat de guidelines opmerken",
+                       "Alleen meldingen: een infovenster, geen waarschuwing",
+                       "Het rapport, tabblad Warnings: de meldingen per beeld"],
 
         "end_title": "Aan de slag",
         "end": [("Eén .exe-bestand", "Geen installatie en geen Python. Zet het waar je wilt: bureaublad, "
                  "Teams of OneDrive."),
-                ("Handleiding en snelstart", "In het Nederlands en Engels, in ___TOOLS\\Image Converter for "
-                 "STEP\\Handleiding_Collect_Assets."),
+                ("Handleiding en snelstart", "In het Nederlands en Engels, naast de exe in ___TOOLS\\Assets "
+                 "Converter for STEP."),
                 ("Je eigen map", "Iedereen kiest één keer zijn map; de tool onthoudt ze per gebruiker.")],
     },
 }
@@ -514,7 +556,7 @@ def slide_title(prs, T):
     rect(s, 0, 0, W, H, NAVY, name="Background")
     logo(s, LOGO_ON_BLUE, M, 0.45, 1.5)
     text(s, M, 1.45, 6.0, 0.3, T["eyebrow"], size=10.5, color=ON_NAVY, bold=True, spacing=1.2)
-    text(s, M, 1.8, 6.0, 1.5, ["Image Converter", "for STEP"], size=42, color=WHITE, bold=True)
+    text(s, M, 1.8, 6.0, 1.5, ["Assets Converter", "for STEP"], size=42, color=WHITE, bold=True)
     text(s, M, 3.4, 5.9, 1.4, T["lead"], size=15, color=WHITE)
     y = 4.95
     for i, (num, label) in enumerate(T["facts"]):
@@ -555,7 +597,7 @@ def slide_images(prs, T, n):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     header(s, T, T["img_kicker"], T["img_title"], T["img_sub"])
     excel(s, M, 2.45, [0.95, 1.25, 1.2, 3.1, 2.75], IMAGES_SHEET, mono_cols=(3,), result_col=4,
-          size=10.5, row_h=0.36, caption="Rename_list.xlsx  ›  Images")
+          size=10.5, row_h=0.36, caption=f"Rename_list.xlsx  ›  {T['sheet']} Images")
     # Rules under the sheet
     y = 5.45
     for i, (head, body) in enumerate(T["img_rules"]):
@@ -581,7 +623,7 @@ def slide_pdfs(prs, T, n):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     header(s, T, T["pdf_kicker"], T["pdf_title"], T["pdf_sub"])
     excel(s, M, 2.45, [0.85, 1.12, 0.5, 0.85, 0.5, 0.62, 0.45, 1.1, 2.75, 3.0], PDF_SHEET,
-          mono_cols=(7, 8), result_col=9, size=9.5, row_h=0.28, caption="Rename_list.xlsx  ›  PDF")
+          mono_cols=(7, 8), result_col=9, size=9.5, row_h=0.28, caption=f"Rename_list.xlsx  ›  {T['sheet']} PDF")
     y = 5.05
     text(s, M, y, 5, 0.3, T["pdf_tree_h"].upper(), size=10.5, color=BLUE, bold=True, spacing=1.2)
     tree = [[("PDF\\Technical Sheet\\NL\\", {"bold": True})],
@@ -702,11 +744,62 @@ def slide_modes(prs, T, n):
 def slide_tidy(prs, T, n):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     header(s, T, T["tidy_kicker"], T["tidy_title"])
-    for i, (x, cw, head, body) in enumerate(cards(s, 1.75, T["tidy"], 4.35)):
-        circle(s, x + 0.3, 2.05, 0.55, i + 1, size=18)
-        text(s, x + 0.3, 2.85, cw - 0.6, 0.5, head, size=20, color=BLUE, bold=True)
-        text(s, x + 0.3, 3.45, cw - 0.6, 2.5, body, size=14.5)
-    text(s, M, 6.45, W - 2 * M, 0.3, T["tidy_note"], size=12, color=MUTED)
+    for i, (x, cw, head, body) in enumerate(cards(s, 1.6, T["tidy"], 2.45)):
+        circle(s, x + 0.25, 1.8, 0.45, i + 1, size=15)
+        text(s, x + 0.85, 1.83, cw - 1.1, 0.4, head, size=18, color=BLUE, bold=True)
+        text(s, x + 0.25, 2.45, cw - 0.5, 1.6, body, size=12.5)
+    a, b = T["tidy_shots"]
+    shot(s, "cleanup.png", M, 4.3, h=1.85, caption=a)
+    shot(s, "cleanup_confirm.png", M + 4.4, 4.3, h=1.85, caption=b)
+    text(s, M + 7.7, 4.3, W - 2 * M - 7.7, 1.8, T["tidy_note"], size=12.5, color=MUTED)
+    footer(s, T, n)
+
+
+def shot(s, name, x, y, w=None, h=None, caption=None):
+    """A screenshot from manual/shots with a thin frame, sized by width or
+    height, and a caption under it. Returns its bottom edge."""
+    path = SHOTS / name
+    pw, ph = ImageReader_size(path)
+    if w is None:
+        w = h * pw / ph
+    h = w * ph / pw
+    pic = s.shapes.add_picture(str(path), Inches(x), Inches(y), Inches(w), Inches(h))
+    pic.name = name
+    pic.line.color.rgb = LINE
+    pic.line.width = Pt(0.75)
+    if caption:
+        text(s, x, y + h + 0.06, max(w, 3.0), 0.25, caption, size=10.5, color=MUTED)
+    return y + h + (0.35 if caption else 0)
+
+
+def slide_excel(prs, T, n):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    header(s, T, T["xl_kicker"], T["xl_title"])
+    a, b = T["xl_shots"]
+    y = shot(s, "excel_images.png", M, 1.75, w=W - 2 * M, caption=a)
+    shot(s, "excel_pdf.png", M, y + 0.3, w=W - 2 * M, caption=b)
+    footer(s, T, n)
+
+
+def slide_in_tool(prs, T, n):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    header(s, T, T["tool_kicker"], T["tool_title"])
+    a, b, c, d = T["tool_shots"]
+    y = shot(s, "step2.png", M, 1.6, w=7.3, caption=a)
+    shot(s, "step5.png", M, y + 0.25, w=7.3, caption=b)
+    x = M + 7.7
+    y = shot(s, "explorer_pdf.png", x, 1.6, w=W - M - x, caption=c)
+    shot(s, "explorer_zip.png", x, y + 0.25, w=W - M - x, caption=d)
+    footer(s, T, n)
+
+
+def slide_converted(prs, T, n):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    header(s, T, T["conv_kicker"], T["conv_title"])
+    a, b, c = T["conv_shots"]
+    shot(s, "messages.png", M, 1.6, w=7.2, caption=a)
+    shot(s, "convert_info.png", M + 7.6, 1.6, w=W - 2 * M - 7.6, caption=b)
+    shot(s, "excel_warnings.png", M, 4.25, w=W - 2 * M, caption=c)
     footer(s, T, n)
 
 
@@ -732,17 +825,20 @@ def build(lang, path):
     T = TEXT[lang]
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(W), Inches(H)
-    prs.core_properties.title = "Image Converter for STEP"
+    prs.core_properties.title = "Assets Converter for STEP"
     prs.core_properties.author = "Lyreco Benelux - Product Content"
     slide_title(prs, T)
     slide_steps(prs, T, 2)
     slide_images(prs, T, 3)
     slide_pdfs(prs, T, 4)
-    slide_modes(prs, T, 5)
-    slide_families(prs, T, 6)
-    slide_quality(prs, T, 7)
-    slide_formats(prs, T, 8)
-    slide_tidy(prs, T, 9)
+    slide_excel(prs, T, 5)
+    slide_modes(prs, T, 6)
+    slide_in_tool(prs, T, 7)
+    slide_families(prs, T, 8)
+    slide_quality(prs, T, 9)
+    slide_converted(prs, T, 10)
+    slide_formats(prs, T, 11)
+    slide_tidy(prs, T, 12)
     slide_end(prs, T)
     prs.save(path)
     print(f"written {path.name}")
@@ -750,4 +846,4 @@ def build(lang, path):
 
 if __name__ == "__main__":
     for lang in ("EN", "NL"):
-        build(lang, HERE / f"Image_Converter_for_STEP_presentation_{lang}.pptx")
+        build(lang, HERE / f"Assets_Converter_for_STEP_presentation_{lang}.pptx")

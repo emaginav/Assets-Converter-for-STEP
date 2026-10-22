@@ -1,5 +1,5 @@
 r"""
-Builds the user manual of Image Converter for STEP as two PDFs, Dutch and
+Builds the user manual of Assets Converter for STEP as two PDFs, Dutch and
 English, with bookmarks per chapter, and a one-page quick guide in both
 languages. Run make_manual.bat rather than this.
 
@@ -7,7 +7,8 @@ languages. Run make_manual.bat rather than this.
 
 Without a folder the PDFs land in manual\ itself, next to this script. They
 are never written to the users' Teams folder directly: the maintainer reads
-them through first and copies them to Handleiding_Collect_Assets by hand.
+them through first and copies them to ___TOOLS\Assets Converter for STEP, next
+to the exe, by hand.
 The version number comes from version.py, so after a release only the text
 needs checking.
 
@@ -186,7 +187,7 @@ def page_frame(footer):
         canvas.rect(0, h - 13.2 * mm, w, 1.2 * mm, stroke=0, fill=1)
         canvas.setFillColor(colors.white)
         canvas.setFont("Segoe-Bold", 10)
-        canvas.drawString(20 * mm, h - 7.8 * mm, "Image Converter for STEP")
+        canvas.drawString(20 * mm, h - 7.8 * mm, "Assets Converter for STEP")
         canvas.setFont("Segoe", 9)
         canvas.drawRightString(w - 20 * mm, h - 7.8 * mm, V)
         canvas.setFillColor(MUTED)
@@ -282,16 +283,21 @@ def flowable(block):
     if kind == "tree":
         return tree(block[1])
     if kind == "img":
-        w, h = ImageReader(str(SHOT)).getSize()
-        img = Image(str(SHOT), width=140 * mm, height=140 * mm * h / w)
+        # ("img", caption) is the window; ("img", caption, file, width in mm)
+        # one of the screenshots in shots/ (make_screenshots.py).
+        path = HERE / block[2] if len(block) > 2 else SHOT
+        width = (block[3] if len(block) > 3 else 140) * mm
+        w, h = ImageReader(str(path)).getSize()
+        img = Image(str(path), width=width, height=width * h / w)
         return KeepTogether([Spacer(1, 4), img, Spacer(1, 3), p(block[1], "caption"), Spacer(1, 6)])
     if kind == "pagebreak":
         return PageBreak()
     raise ValueError(f"unknown block {kind!r}")
 
 
-TOOLS = r"PRODUCT CONTENT\___TOOLS\Image Converter for STEP"
-EXE = f"Image_Converter_for_STEP_v{V}.exe"
+TOOLS = r"PRODUCT CONTENT\___TOOLS\Assets Converter for STEP"
+# Shared without a version number; the window shows it (build_exe.bat).
+EXE = "Assets_Converter_for_STEP.exe"
 LIST = "Rename_list.xlsx"
 
 # The document types, as in the STEP naming convention, with the folder each
@@ -370,10 +376,10 @@ def pdf_blocks():
 
 # ─────────────────────────────────────────────────────────────── Nederlands
 NL = {
-    "doc_title": "Handleiding Image Converter for STEP",
+    "doc_title": "Handleiding Assets Converter for STEP",
     "subtitle": f"Versie {V} · Productafbeeldingen en documenten klaarmaken voor STEP, "
                 "van leverancierslink tot zip",
-    "footer": f"Lyreco Benelux · Product Content · Handleiding Image Converter for STEP {V}",
+    "footer": f"Lyreco Benelux · Product Content · Handleiding Assets Converter for STEP {V}",
     "toc_head": "Inhoud",
     "toc": ["Wat doet de tool?", "Wat heb je nodig?", "Je mappen", "De eerste keer starten",
             "Werken op je eigen harde schijf (aanbevolen)", "Stap voor stap: één ronde",
@@ -381,7 +387,7 @@ NL = {
             "Het rapport en de Asset Guidelines", "Problemen oplossen", "Goed om te weten"],
     "body": [
         ("h1", "1  Wat doet de tool?"),
-        ("p", "Image Converter for STEP is een klein Windows-programma dat productafbeeldingen en "
+        ("p", "Assets Converter for STEP is een klein Windows-programma dat productafbeeldingen en "
               "leveranciersdocumenten klaarmaakt voor STEP. Je hebt geen Python of installatie nodig: het is "
               "één bestand dat je dubbelklikt. Je klikt de stappen van boven naar onder af:"),
         ("table", [["Stap", "Wat gebeurt er?"],
@@ -395,7 +401,7 @@ NL = {
                    ["4  Make zip files", "De afbeeldingen worden gebundeld in zip-bestanden van maximaal 400 stuks."],
                    ["5  After uploading", "Zips die je in STEP hebt opgeladen, vink je af. Ze gaan naar "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "De Image Converter met stap 1 tot 3 en de meldingen onderaan. Stap 4, 5 en Clean up staan eronder; "
+        ("img", "De Assets Converter met stap 1 tot 3 en de meldingen onderaan. Stap 4, 5 en Clean up staan eronder; "
                 "met het muiswiel of de schuifbalk scrol je ernaartoe."),
         ("h2", "Wat betekenen de kleuren?"),
         ("table", [["Titel van de stap", "Betekenis"],
@@ -412,7 +418,8 @@ NL = {
 
         ("h1", "2  Wat heb je nodig?"),
         ("bullets", [
-            f"<b>Het programma</b>: {code(EXE)} in {code(TOOLS)}. Gebruik altijd het hoogste versienummer.",
+            f"<b>Het programma</b>: {code(EXE)} in {code(TOOLS)}. Daar staan ook deze handleiding en de "
+            "snelstart. Het versienummer staat rechtsboven in het venster.",
             "<b>Je persoonsmap</b> in PRODUCT CONTENT, bijvoorbeeld " + code(r"PRODUCT CONTENT\Jan Peeters")
             + ", met daarin " + code(r"Assets_downloads\Images") + " en " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, voor de lijst in stap 2 en het rapport in stap 3.",
@@ -495,22 +502,22 @@ NL = {
         ("steps", [
             "Open de Verkenner en typ in de adresbalk " + code("%USERPROFILE%") + " en druk op Enter. "
             "Je zit nu in " + code(r"C:\Users\<jouw login>") + ".",
-            "Maak daar een nieuwe map " + code("ImageConverter") + ". Gebruik <b>niet</b> Documenten of "
+            "Maak daar een nieuwe map " + code("AssetsConverter") + ". Gebruik <b>niet</b> Documenten of "
             "Bureaublad: op een Lyreco-laptop worden die ook naar OneDrive gesynchroniseerd.",
-            "Ga naar " + code(TOOLS) + " en kopieer " + code(EXE) + " naar " + code("ImageConverter") + ".",
+            "Ga naar " + code(TOOLS) + " en kopieer " + code(EXE) + " naar " + code("AssetsConverter") + ".",
             "Ga naar PRODUCT CONTENT en kopieer je <b>hele persoonsmap</b> (bv. " + code("Jan Peeters")
-            + ") naar " + code("ImageConverter") + ". Kopieer de hele map, niet alleen " + code("Images")
+            + ") naar " + code("AssetsConverter") + ". Kopieer de hele map, niet alleen " + code("Images")
             + ": de naam van de zip-bestanden komt van je persoonsmap, en de map " + code("PDF")
             + " staat naast " + code("Images") + ".",
-            "Start " + code(EXE) + " uit " + code("ImageConverter") + ". Het blauwe Windows-scherm kan "
+            "Start " + code(EXE) + " uit " + code("AssetsConverter") + ". Het blauwe Windows-scherm kan "
             "opnieuw verschijnen: <b>More info</b> → <b>Run anyway</b>.",
-            "<b>Belangrijk:</b> klik op <b>Browse…</b> en kies de persoonsmap in " + code("ImageConverter")
+            "<b>Belangrijk:</b> klik op <b>Browse…</b> en kies de persoonsmap in " + code("AssetsConverter")
             + ". De tool onthoudt anders je Teams-map en blijft daarin werken.",
-            "Controleer dat het pad bij stap 1 begint met " + code(r"C:\Users\<jouw login>\ImageConverter")
+            "Controleer dat het pad bij stap 1 begint met " + code(r"C:\Users\<jouw login>\AssetsConverter")
             + ". Klaar.",
         ]),
         ("p", "Je mappen zien er dan zo uit:"),
-        ("tree", [(0, r"C:\Users\<jouw login>\ImageConverter"), (1, EXE), (1, "Jan Peeters"),
+        ("tree", [(0, r"C:\Users\<jouw login>\AssetsConverter"), (1, EXE), (1, "Jan Peeters"),
                   (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded"),
                   (3, "PDF")]),
         ("h2", "Waar moet je op letten?"),
@@ -520,7 +527,7 @@ NL = {
             "<b>Collega's zien je voortgang niet</b> in Teams zolang je lokaal werkt.",
             "<b>Werk per ronde op één plek</b>: lokaal óf in Teams, niet door elkaar. Anders raken de twee "
             "mappen uit elkaar.",
-            "<b>Nieuwe versie?</b> Kopieer de nieuwe exe opnieuw uit " + code(TOOLS) + ". Je oude exe "
+            "<b>Nieuwe versie?</b> Kopieer de exe opnieuw uit " + code(TOOLS) + " en vervang de oude. Je oude exe "
             "werkt niet automatisch bij.",
         ]),
         ("h2", "Na een ronde: terugzetten naar Teams"),
@@ -606,6 +613,8 @@ NL = {
             "je verwijderen.",
         ]),
 
+        ("img", "De meldingen na Convert images: per beeld wat de Asset Guidelines opmerken.", "shots/messages.png", 150),
+        ("img", "Alleen meldingen over de Asset Guidelines: een infovenster, geen waarschuwing.", "shots/convert_info.png", 105),
         ("h2", "Stap 4 · Make zip files"),
         ("p", "Klik op <b>Make zip files</b>. De .jpg's worden gebundeld in zips van maximaal 400 in "
               + code("3_ZIP_uploads_STEP") + " en verhuizen naar het archief " + code("5_Uploaded")
@@ -618,6 +627,7 @@ NL = {
               + code(r"3_ZIP_uploads_STEP\DONE") + ", zodat alleen de zips blijven staan die nog moeten. "
               "Je mag de delen van één ronde op verschillende momenten afvinken."),
 
+        ("img", "Stap 5: de beeldenzip is aangevinkt; de PDF-zip wacht nog.", "shots/step5.png", 150),
         ("h2", "Opruimen · Clean up"),
         ("p", "De back-up- en DONE-mappen worden nooit vanzelf leeggemaakt en worden dus steeds groter. "
               "Vind jij dat ze leeg mogen, om plaats te maken op SharePoint of op je computer? Vink ze dan "
@@ -641,6 +651,8 @@ NL = {
                            "blijven. In een Teams-map houdt de prullenbak van SharePoint de bestanden nog "
                            "een tijd bij."),
 
+        ("img", "Clean up met twee mappen aangevinkt. Bij elke map staat hoeveel bestanden en plaats.", "shots/cleanup.png", 150),
+        ("img", "De vraag voor er iets verwijderd wordt.", "shots/cleanup_confirm.png", 105),
         ("h1", "7  Werken met de Excel-lijst"),
         ("p", "Alles wat de tool in stap 2 moet doen, staat in één Excel-bestand: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Klik op <b>Open list</b> om het te openen; bestaat het nog "
@@ -671,6 +683,7 @@ NL = {
            + code("13169385_d1") + ", " + code("14731396") + ", " + code("14731385") + " en "
            + code("17974475_d2") + "; de laatste link gaf geen afbeelding terug.",
            ["ok", "ok", "ok", "ok", "fail"]),
+        ("img", "Het tabblad Images in Excel na Download & rename, met de kolom Result.", "shots/excel_images.png", 165),
         ("h2", "Welke naam krijgt een afbeelding?"),
         ("table", [["SAP Code", "Image number", "New name", "Naam van het bestand"],
                    ["14731396", "0 of leeg", "", code("14731396.png")],
@@ -787,6 +800,7 @@ NL = {
             "Voorbeeld van het tabblad PDF. De variant 17206767 krijgt de technische fiche van PG_15155679 "
             "als " + code("TS_ENBX_17206767_2026-10-21.pdf") + ".",
          ["ok", "ok", "ok"]),
+        ("img", "Het tabblad PDF in Excel na Download PDFs. DOC name toont de naam van elk document.", "shots/excel_pdf.png", 165),
         ("p", "Hetzelfde document in meerdere talen? Maak per taal een blok: één rij met de URL en daaronder "
               "de varianten. Elke variant krijgt het document van zijn eigen blok."),
         ("sheet", pdf_blocks(), PDF_W,
@@ -808,6 +822,7 @@ NL = {
             "Elke taalmap krijgt een lege map " + code("DONE") + ", voor de documenten die je al hebt "
             "opgeladen of verplaatst.",
         ]),
+        ("img", "De map PDF\\Technical Sheet\\NL: de documenten met hun STEP-naam en de map DONE.", "shots/explorer_pdf.png", 125),
         ("h2", "STEP of RPA"),
         ("p", "Onder de PDF-knoppen kies je waarvoor de namen dienen. De tool onthoudt je keuze."),
         ("table", [["Keuze", "Naam", "Wanneer?"],
@@ -821,6 +836,7 @@ NL = {
             "Staat er al een document met die SAP-code in de map, dan wordt niets overschreven: de tool meldt "
             "het in de berichten.",
         ]),
+        ("img", "Stap 2 met de knoppen voor de PDF's en de keuze STEP upload of RPA transfer.", "shots/step2.png", 150),
         ("h2", "PDF's zippen voor STEP"),
         ("p", "Wil je de documenten met STEP-naam in één keer importeren in STEP, gebruik dan zips. Dit kan "
               "alleen met <b>STEP upload</b>: bij RPA transfer is de knop grijs."),
@@ -838,6 +854,7 @@ NL = {
         ("p", "Documenten zonder STEP-naam (bv. " + code("14731396.pdf") + ") gaan niet mee in de zip en "
               "blijven staan; de berichten tonen welke."),
 
+        ("img", "De map PDF\\ZIP na Make PDF zips, met de map DONE voor opgeladen zips.", "shots/explorer_zip.png", 125),
         ("h1", "10  Het rapport en de Asset Guidelines"),
         ("p", "Na stap 3 staat er een rapport " + code("SAP_code_report_<datum_tijd>.xlsx") + " in je "
               + code("Images") + "-map. Het gaat over de huidige ronde, varianten inbegrepen."),
@@ -864,6 +881,7 @@ NL = {
                    ["Een echte JPEG", "Zorgt ervoor bij het converteren; meldt een vals .jpg-bestand."],
                    ["Naam " + code("123456.jpg") + " of " + code("123456_d1.jpg"), "Meldt een andere naam."]],
          [62, 108]),
+        ("img", "Het tabblad Warnings van het rapport: per beeld de meldingen, ter info.", "shots/excel_warnings.png", 165),
         ("tip", "Te klein?", "Ook het origineel van een leverancier kan kleiner zijn dan 1500 px. "
                              "Vraag dan een grotere afbeelding aan de leverancier of zoek een andere bron."),
 
@@ -920,10 +938,10 @@ NL = {
 
 # ─────────────────────────────────────────────────────────────── English
 EN = {
-    "doc_title": "User manual Image Converter for STEP",
+    "doc_title": "User manual Assets Converter for STEP",
     "subtitle": f"Version {V} · Getting product images and documents ready for STEP, "
                 "from supplier link to zip file",
-    "footer": f"Lyreco Benelux · Product Content · User manual Image Converter for STEP {V}",
+    "footer": f"Lyreco Benelux · Product Content · User manual Assets Converter for STEP {V}",
     "toc_head": "Contents",
     "toc": ["What does the tool do?", "What do you need?", "Your folders", "Starting for the first time",
             "Working on your own hard drive (recommended)", "Step by step: one round",
@@ -931,7 +949,7 @@ EN = {
             "The report and the Asset Guidelines", "Troubleshooting", "Good to know"],
     "body": [
         ("h1", "1  What does the tool do?"),
-        ("p", "Image Converter for STEP is a small Windows program that gets product images and supplier "
+        ("p", "Assets Converter for STEP is a small Windows program that gets product images and supplier "
               "documents ready for STEP. It needs no Python and no installation: it is one file you "
               "double-click. You work through the steps from top to bottom:"),
         ("table", [["Step", "What happens?"],
@@ -946,7 +964,7 @@ EN = {
                    ["4  Make zip files", "The images are bundled into zip files of at most 400."],
                    ["5  After uploading", "Tick the zips you have uploaded to STEP. They move to "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "The Image Converter showing steps 1 to 3 and the messages at the bottom. Steps 4, 5 and Clean up are "
+        ("img", "The Assets Converter showing steps 1 to 3 and the messages at the bottom. Steps 4, 5 and Clean up are "
                 "below them; scroll down with the mouse wheel or the scroll bar."),
         ("h2", "What do the colours mean?"),
         ("table", [["Step title", "Meaning"],
@@ -963,7 +981,8 @@ EN = {
 
         ("h1", "2  What do you need?"),
         ("bullets", [
-            f"<b>The program</b>: {code(EXE)} in {code(TOOLS)}. Always use the highest version number.",
+            f"<b>The program</b>: {code(EXE)} in {code(TOOLS)}, together with this manual and the quick "
+            "guide. The version number is in the top right of the window.",
             "<b>Your person folder</b> in PRODUCT CONTENT, for example " + code(r"PRODUCT CONTENT\Jan Peeters")
             + ", containing " + code(r"Assets_downloads\Images") + " and " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, for the list in step 2 and the report in step 3.",
@@ -1044,22 +1063,22 @@ EN = {
         ("steps", [
             "Open File Explorer, type " + code("%USERPROFILE%") + " in the address bar and press Enter. "
             "You are now in " + code(r"C:\Users\<your login>") + ".",
-            "Create a new folder there called " + code("ImageConverter") + ". Do <b>not</b> use Documents or "
+            "Create a new folder there called " + code("AssetsConverter") + ". Do <b>not</b> use Documents or "
             "Desktop: on a Lyreco laptop those are synced to OneDrive as well.",
-            "Go to " + code(TOOLS) + " and copy " + code(EXE) + " into " + code("ImageConverter") + ".",
+            "Go to " + code(TOOLS) + " and copy " + code(EXE) + " into " + code("AssetsConverter") + ".",
             "Go to PRODUCT CONTENT and copy your <b>whole person folder</b> (e.g. " + code("Jan Peeters")
-            + ") into " + code("ImageConverter") + ". Copy the whole folder, not just " + code("Images")
+            + ") into " + code("AssetsConverter") + ". Copy the whole folder, not just " + code("Images")
             + ": the zip files are named after your person folder, and the " + code("PDF") + " folder sits "
             "next to " + code("Images") + ".",
-            "Start " + code(EXE) + " from " + code("ImageConverter") + ". The blue Windows screen may appear "
+            "Start " + code(EXE) + " from " + code("AssetsConverter") + ". The blue Windows screen may appear "
             "again: <b>More info</b> → <b>Run anyway</b>.",
-            "<b>Important:</b> click <b>Browse…</b> and pick the person folder inside " + code("ImageConverter")
+            "<b>Important:</b> click <b>Browse…</b> and pick the person folder inside " + code("AssetsConverter")
             + ". Otherwise the tool remembers your Teams folder and keeps working there.",
-            "Check that the path at step 1 starts with " + code(r"C:\Users\<your login>\ImageConverter")
+            "Check that the path at step 1 starts with " + code(r"C:\Users\<your login>\AssetsConverter")
             + ". Done.",
         ]),
         ("p", "Your folders then look like this:"),
-        ("tree", [(0, r"C:\Users\<your login>\ImageConverter"), (1, EXE), (1, "Jan Peeters"),
+        ("tree", [(0, r"C:\Users\<your login>\AssetsConverter"), (1, EXE), (1, "Jan Peeters"),
                   (2, "Assets_downloads"), (3, "Images"), (4, "0_Supplier_Downloads  …  5_Uploaded"),
                   (3, "PDF")]),
         ("h2", "What to watch out for"),
@@ -1069,7 +1088,7 @@ EN = {
             "<b>Colleagues cannot see your progress</b> in Teams while you work locally.",
             "<b>Work in one place per round</b>: locally or in Teams, not both. Otherwise the two folders "
             "drift apart.",
-            "<b>New version?</b> Copy the new exe again from " + code(TOOLS) + ". Your old copy does not "
+            "<b>New version?</b> Copy the exe again from " + code(TOOLS) + " and replace the old one. Your old copy does not "
             "update itself.",
         ]),
         ("h2", "After a round: copying back to Teams"),
@@ -1148,6 +1167,8 @@ EN = {
             "No backup zip is made any more. Old " + code("Images_backup_….zip") + " files can be deleted.",
         ]),
 
+        ("img", "The messages after Convert images: per image what the Asset Guidelines note.", "shots/messages.png", 150),
+        ("img", "Only notes on the Asset Guidelines: an information message, not a warning.", "shots/convert_info.png", 105),
         ("h2", "Step 4 · Make zip files"),
         ("p", "Click <b>Make zip files</b>. The .jpg files are bundled into zips of at most 400 in "
               + code("3_ZIP_uploads_STEP") + " and move to the archive " + code("5_Uploaded")
@@ -1160,6 +1181,7 @@ EN = {
               + code(r"3_ZIP_uploads_STEP\DONE") + ", so only zips that still need uploading remain. You may "
               "tick the parts of one round at different moments."),
 
+        ("img", "Step 5: the image zip is ticked; the PDF zip is still waiting.", "shots/step5.png", 150),
         ("h2", "Clean up"),
         ("p", "The backup and DONE folders are never emptied by themselves, so they keep growing. Do you "
               "decide they may be emptied, to free space on SharePoint or on your computer? Tick them under "
@@ -1181,6 +1203,8 @@ EN = {
                          "for good, not moved to the Recycle Bin of your computer. The folders themselves stay. "
                          "In a Teams folder, SharePoint's recycle bin still keeps the files for a while."),
 
+        ("img", "Clean up with two folders ticked. Every folder shows its number of files and its size.", "shots/cleanup.png", 150),
+        ("img", "The question before anything is deleted.", "shots/cleanup_confirm.png", 105),
         ("h1", "7  Working with the Excel list"),
         ("p", "Everything the tool has to do in step 2 is in one Excel file: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Click <b>Open list</b> to open it; if it does not exist yet, "
@@ -1208,6 +1232,7 @@ EN = {
            + code("13169385_d1") + ", " + code("14731396") + ", " + code("14731385") + " and "
            + code("17974475_d2") + "; the last link did not return an image.",
            ["ok", "ok", "ok", "ok", "fail"]),
+        ("img", "The Images sheet in Excel after Download & rename, with the Result column.", "shots/excel_images.png", 165),
         ("h2", "Which name does an image get?"),
         ("table", [["SAP Code", "Image number", "New name", "File name"],
                    ["14731396", "0 or empty", "", code("14731396.png")],
@@ -1325,6 +1350,7 @@ EN = {
             "Example of the PDF sheet. The variant 17206767 gets the technical sheet of PG_15155679 as "
             + code("TS_ENBX_17206767_2026-10-21.pdf") + ".",
          ["ok", "ok", "ok"]),
+        ("img", "The PDF sheet in Excel after Download PDFs. DOC name shows the name of every document.", "shots/excel_pdf.png", 165),
         ("p", "The same document in several languages? Make one block per language: one row with the URL and "
               "the variants below it. Every variant gets the document of its own block."),
         ("sheet", pdf_blocks(), PDF_W,
@@ -1346,6 +1372,7 @@ EN = {
             "Every language folder gets an empty " + code("DONE") + " folder, for the documents you have "
             "uploaded or moved.",
         ]),
+        ("img", "The folder PDF\\Technical Sheet\\NL: the documents with their STEP name and the DONE folder.", "shots/explorer_pdf.png", 125),
         ("h2", "STEP or RPA"),
         ("p", "Below the PDF buttons you choose what the names are for. The tool remembers your choice."),
         ("table", [["Choice", "Name", "When?"],
@@ -1359,6 +1386,7 @@ EN = {
             "If a document with that SAP code is already in the folder, nothing is overwritten: the tool says "
             "so in the messages.",
         ]),
+        ("img", "Step 2 with the PDF buttons and the choice STEP upload or RPA transfer.", "shots/step2.png", 150),
         ("h2", "Zipping PDFs for STEP"),
         ("p", "To import the documents with a STEP name into STEP in one go, use zips. This only works with "
               "<b>STEP upload</b>: with RPA transfer the button is grey."),
@@ -1376,6 +1404,7 @@ EN = {
         ("p", "Documents without a STEP name (e.g. " + code("14731396.pdf") + ") are not zipped and stay "
               "where they are; the messages say which."),
 
+        ("img", "The folder PDF\\ZIP after Make PDF zips, with the DONE folder for uploaded zips.", "shots/explorer_zip.png", 125),
         ("h1", "10  The report and the Asset Guidelines"),
         ("p", "After step 3 there is a report " + code("SAP_code_report_<date_time>.xlsx") + " in your "
               + code("Images") + " folder. It covers the current round, variants included."),
@@ -1402,6 +1431,7 @@ EN = {
                    ["A real JPEG", "Makes sure of it when converting; reports a fake .jpg file."],
                    ["Name " + code("123456.jpg") + " or " + code("123456_d1.jpg"), "Reports any other name."]],
          [62, 108]),
+        ("img", "The Warnings sheet of the report: the notes per image, for information.", "shots/excel_warnings.png", 165),
         ("tip", "Too small?", "Even a supplier's original can be smaller than 1500 px. Ask the supplier for a "
                               "larger image or look for another source."),
 
@@ -1497,9 +1527,9 @@ QUICK_SHEET = [
 QUICK_W = [17, 22, 17, 62, 45]
 
 QUICK_NL = {
-    "doc_title": "Snelstart Image Converter for STEP",
+    "doc_title": "Snelstart Assets Converter for STEP",
     "subtitle": f"Versie {V} · Eén ronde op één pagina. Alle details staan in de handleiding.",
-    "footer": f"Lyreco Benelux · Product Content · Snelstart Image Converter for STEP {V}",
+    "footer": f"Lyreco Benelux · Product Content · Snelstart Assets Converter for STEP {V}",
     "body": [
         ("h", "Eén ronde in 5 stappen"),
         ("table", [["Stap", "Wat doe je?"],
@@ -1516,7 +1546,7 @@ QUICK_NL = {
         ("h", "De Excel-lijst: tabblad Images"),
         ("bullets", [
             "Plak <b>SAP Code</b> en <b>PG ID</b> uit STEP in kolom A en B (<b>Ctrl+Shift+V</b>, plakken als waarden).",
-            "<b>Image number</b>: " + code("0") + " = hoofdbeeld (" + code("20570139") + "), " + code("1") + " = "
+            "<b>Image number</b>: " + code("0") + " of leeg = hoofdbeeld (" + code("20570139") + "), " + code("1") + " = "
             + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name mag leeg blijven.",
             "<b>Source</b>: een link of de naam van een bestand in " + code("0_Supplier_Downloads") + ".",
             "<b>Varianten</b>: vul de beelden in voor één SAP-code van de PG ID en zet de andere SAP-codes "
@@ -1543,9 +1573,9 @@ QUICK_NL = {
 }
 
 QUICK_EN = {
-    "doc_title": "Quick guide Image Converter for STEP",
+    "doc_title": "Quick guide Assets Converter for STEP",
     "subtitle": f"Version {V} · One round on one page. All details are in the user manual.",
-    "footer": f"Lyreco Benelux · Product Content · Quick guide Image Converter for STEP {V}",
+    "footer": f"Lyreco Benelux · Product Content · Quick guide Assets Converter for STEP {V}",
     "body": [
         ("h", "One round in 5 steps"),
         ("table", [["Step", "What to do"],
@@ -1563,7 +1593,7 @@ QUICK_EN = {
         ("bullets", [
             "Paste <b>SAP Code</b> and <b>PG ID</b> from STEP into columns A and B (<b>Ctrl+Shift+V</b>, paste "
             "values).",
-            "<b>Image number</b>: " + code("0") + " = main image (" + code("20570139") + "), " + code("1") + " = "
+            "<b>Image number</b>: " + code("0") + " or empty = main image (" + code("20570139") + "), " + code("1") + " = "
             + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name can stay empty.",
             "<b>Source</b>: a link or the name of a file in " + code("0_Supplier_Downloads") + ".",
             "<b>Variants</b>: fill in the images for one SAP code of the PG ID and put the other SAP codes "
@@ -1589,8 +1619,8 @@ QUICK_EN = {
     ],
 }
 
-build(OUT / "Handleiding_Image_Converter_for_STEP_NL.pdf", NL)
-build(OUT / "Manual_Image_Converter_for_STEP_EN.pdf", EN)
-build_quick(OUT / "Snelstart_Image_Converter_for_STEP_NL.pdf", QUICK_NL)
-build_quick(OUT / "Quick_guide_Image_Converter_for_STEP_EN.pdf", QUICK_EN)
+build(OUT / "Handleiding_Assets_Converter_for_STEP_NL.pdf", NL)
+build(OUT / "Manual_Assets_Converter_for_STEP_EN.pdf", EN)
+build_quick(OUT / "Snelstart_Assets_Converter_for_STEP_NL.pdf", QUICK_NL)
+build_quick(OUT / "Quick_guide_Assets_Converter_for_STEP_EN.pdf", QUICK_EN)
 print(f"Manual and quick guide {V} written to {OUT}")

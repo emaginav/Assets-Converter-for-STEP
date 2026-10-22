@@ -5,4 +5,4 @@ change, update it here and add a line to the version history in README.md.
 """
 
 APP_VERSION = "1.8"
-APP_NAME = "Image Converter for STEP"
+APP_NAME = "Assets Converter for STEP"
