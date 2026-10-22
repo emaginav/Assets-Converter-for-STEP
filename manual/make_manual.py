@@ -5,9 +5,11 @@ languages. Run make_manual.bat rather than this.
 
     python make_manual.py [output folder]
 
-Without a folder the PDFs land in manual\output. The version number comes
-from version.py, so after a release only the text needs checking: rebuild,
-read it through, and copy the PDFs to the Handleiding_Collect_Assets folder.
+Without a folder the PDFs land in manual\ itself, next to this script. They
+are never written to the users' Teams folder directly: the maintainer reads
+them through first and copies them to Handleiding_Collect_Assets by hand.
+The version number comes from version.py, so after a release only the text
+needs checking.
 
 app.png is a screenshot of the window (steps 1 to 3 and the messages). Replace
 it when the window changes; its size is read from the file.
@@ -30,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from version import APP_VERSION as V  # noqa: E402
 
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "output"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
 OUT.mkdir(parents=True, exist_ok=True)
 SHOT = HERE / "app.png"
 
@@ -848,7 +850,9 @@ NL = {
                    ["Guidelines", "Per afbeelding: grootte, dpi, kleur, hoeveel van het beeld het product vult."],
                    ["SAP codes", "De lijst unieke SAP-codes, klaar om te kopiëren."],
                    ["Files", "Alle bestandsnamen met hun SAP-code en variant."]], [32, 138]),
-        ("p", "Elke afbeelding wordt gecontroleerd tegen de Lyreco Asset Guidelines:"),
+        ("p", "Elke afbeelding wordt gecontroleerd tegen de Lyreco Asset Guidelines. Dat zijn <b>meldingen ter "
+              "info</b>, geen blokkering: de beelden worden gewoon geconverteerd en gezipt. Jij beslist of je "
+              "een beter beeld zoekt."),
         ("table", [["Regel", "Wat doet de tool?"],
                    ["Maximaal 3000 px aan de langste zijde", "<b>Past hij aan:</b> groter wordt bij het "
                     "converteren verkleind tot 3000 px."],
@@ -1384,7 +1388,9 @@ EN = {
                    ["Guidelines", "Per image: size, dpi, colour, how much of the picture the product fills."],
                    ["SAP codes", "The list of unique SAP codes, ready to copy."],
                    ["Files", "All file names with their SAP code and variant."]], [32, 138]),
-        ("p", "Every image is checked against the Lyreco Asset Guidelines:"),
+        ("p", "Every image is checked against the Lyreco Asset Guidelines. These are <b>notes for "
+              "information</b>, not a block: the images are converted and zipped as usual. You decide whether "
+              "to look for a better image."),
         ("table", [["Rule", "What does the tool do?"],
                    ["At most 3000 px on the longest side", "<b>Fixes it:</b> larger images are scaled down to "
                     "3000 px when converting."],
@@ -1502,8 +1508,8 @@ QUICK_NL = {
                     "<b>opslaan en Excel sluiten</b> → <b>Download & rename</b>. De beelden komen met hun SAP-naam "
                     "in " + code("2_Image_Downloads") + "."],
                    ["3  Convert images", "<b>Convert images</b>: .jpg met witte achtergrond, maximaal 3000 px, in "
-                    + code("1_Converted_images") + ". <b>Open report</b>: wat ontbreekt of niet aan de "
-                    "Asset Guidelines voldoet."],
+                    + code("1_Converted_images") + ". <b>Open report</b>: welke beelden ontbreken, en "
+                    "meldingen over de Asset Guidelines (ter info: ze houden niets tegen)."],
                    ["4  Make zip files", "<b>Make zip files</b> → <b>Open zip folder</b> → laad de zips op in STEP."],
                    ["5  After uploading", "Vink de opgeladen zips aan → <b>Move ticked zips to DONE</b>."]],
          [40, 130]),
@@ -1548,8 +1554,8 @@ QUICK_EN = {
                     "<b>save and close Excel</b> → <b>Download & rename</b>. The images land in "
                     + code("2_Image_Downloads") + " under their SAP name."],
                    ["3  Convert images", "<b>Convert images</b>: .jpg with a white background, at most 3000 px, in "
-                    + code("1_Converted_images") + ". <b>Open report</b>: what is missing or breaks the Asset "
-                    "Guidelines."],
+                    + code("1_Converted_images") + ". <b>Open report</b>: which images are missing, and notes "
+                    "on the Asset Guidelines (for information: they hold nothing back)."],
                    ["4  Make zip files", "<b>Make zip files</b> → <b>Open zip folder</b> → upload the zips to STEP."],
                    ["5  After uploading", "Tick the uploaded zips → <b>Move ticked zips to DONE</b>."]],
          [40, 130]),

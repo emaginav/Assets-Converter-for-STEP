@@ -125,8 +125,9 @@ laptop does not allow this, ask your IT department.
    Every converted image is also checked against the Lyreco Asset
    Guidelines: 1500 to 3000 px on the longest side, at least 300 dpi, the product
    filling at least 90% of the picture, a real JPEG, and a name like
-   `123456.jpg` or `123456_d1.jpg`. Nothing is changed; problems are shown in
-   the messages and in a warning at the end. The report's **Warnings** sheet
+   `123456.jpg` or `123456_d1.jpg`. These are notes for information, not a
+   block: nothing is changed or held back, and the images are zipped as
+   usual. The notes are shown in the messages and in a message at the end. The report's **Warnings** sheet
    lists every problem of the round: one row per file, one column per kind
    of check (missing images too), and the **Guidelines** sheet has the measurements of every image. On a background that is not white the product size
    cannot be measured, so those images say "check by eye". dpi is judged
@@ -234,9 +235,9 @@ change to one belongs in the other too, or the two will drift apart.
   steps, the Excel list and the common messages, to keep next to the
   keyboard. The script warns when a quick guide runs over one page; shorten
   its text then. Double-click `manual\make_manual.bat`:
-  it writes the PDFs straight to
-  `___TOOLS\Image Converter for STEP\Handleiding_Collect_Assets` when that
-  Teams folder is synced on this PC, otherwise to `manual\output`. The version
+  it writes the PDFs to the `manual` folder itself. Read them through, then
+  copy them to `___TOOLS\Image Converter for STEP\Handleiding_Collect_Assets`
+  for the users yourself. The version
   number comes from `version.py`; the text is in the script, so change it there
   when the tool changes. `manual\app.png` is the screenshot of the window.
 

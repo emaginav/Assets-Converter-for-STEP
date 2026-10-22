@@ -328,7 +328,8 @@ class App(tk.Tk):
                          ".avif, .tif, .gif, .bmp, .heic, .psd or .jpg). Everything is "
                          "converted to .jpg with a white background, then checked against the "
                          "Lyreco Asset Guidelines. An Excel report shows "
-                         "which images are missing per SAP code and which break the guidelines.")
+                         "which images are missing per SAP code, with notes on the guidelines (for "
+                         "information only: nothing is held back).")
         self._button(row, "Convert images", self.convert, primary=True)
         self._button(row, "Open report", self.open_report)
         ttk.Checkbutton(row, text="Keep originals in 2_Image_Downloads",
@@ -732,15 +733,17 @@ class App(tk.Tk):
                                 "They are still in 2_Image_Downloads; see the messages.")
             flagged = sum(1 for c in checks if c.problems)
             if flagged:
-                warnings.append(f"{flagged} image(s) do not meet the Lyreco Asset Guidelines. "
-                                "Click 'Open report' and see the 'Guidelines' sheet.")
+                warnings.append(f"{flagged} image(s) have a note on the Lyreco Asset Guidelines. "
+                                "This is for information: they are converted and can be zipped "
+                                "as usual. Click 'Open report' and see the 'Guidelines' sheet.")
             # Images that break the guidelines are converted all the same, so
             # only files that could not be converted count as failed.
             good = (sum(stats["converted"].values()) + stats["copied_jpg"]
                     + stats["skipped_duplicate"])
             done = self._outcome(good, len(stats["failed"]))
             if warnings:
-                return ("warn", "\n\n".join(warnings)), done
+                # Only notes on the guidelines: information, not a warning.
+                return ("warn" if stats["failed"] else "info", "\n\n".join(warnings)), done
             return None, done
 
         self._run("Convert images", work, "3")
