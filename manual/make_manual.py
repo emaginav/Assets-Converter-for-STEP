@@ -296,8 +296,8 @@ def flowable(block):
 
 
 TOOLS = r"PRODUCT CONTENT\___TOOLS\Assets Converter for STEP"
-# Shared without a version number; the window shows it (build_exe.bat).
-EXE = "Assets_Converter_for_STEP.exe"
+# Shared with its version number, so everyone sees which one they have.
+EXE = f"Assets_Converter_for_STEP_v{V}.exe"
 LIST = "Rename_list.xlsx"
 
 # The document types, as in the STEP naming convention, with the folder each
@@ -419,7 +419,7 @@ NL = {
         ("h1", "2  Wat heb je nodig?"),
         ("bullets", [
             f"<b>Het programma</b>: {code(EXE)} in {code(TOOLS)}. Daar staan ook deze handleiding en de "
-            "snelstart. Het versienummer staat rechtsboven in het venster.",
+            "snelstart. Gebruik altijd het hoogste versienummer.",
             "<b>Je persoonsmap</b> in PRODUCT CONTENT, bijvoorbeeld " + code(r"PRODUCT CONTENT\Jan Peeters")
             + ", met daarin " + code(r"Assets_downloads\Images") + " en " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, voor de lijst in stap 2 en het rapport in stap 3.",
@@ -527,7 +527,7 @@ NL = {
             "<b>Collega's zien je voortgang niet</b> in Teams zolang je lokaal werkt.",
             "<b>Werk per ronde op één plek</b>: lokaal óf in Teams, niet door elkaar. Anders raken de twee "
             "mappen uit elkaar.",
-            "<b>Nieuwe versie?</b> Kopieer de exe opnieuw uit " + code(TOOLS) + " en vervang de oude. Je oude exe "
+            "<b>Nieuwe versie?</b> Kopieer de nieuwe exe opnieuw uit " + code(TOOLS) + ". Je oude exe "
             "werkt niet automatisch bij.",
         ]),
         ("h2", "Na een ronde: terugzetten naar Teams"),
@@ -982,7 +982,7 @@ EN = {
         ("h1", "2  What do you need?"),
         ("bullets", [
             f"<b>The program</b>: {code(EXE)} in {code(TOOLS)}, together with this manual and the quick "
-            "guide. The version number is in the top right of the window.",
+            "guide. Always use the highest version number.",
             "<b>Your person folder</b> in PRODUCT CONTENT, for example " + code(r"PRODUCT CONTENT\Jan Peeters")
             + ", containing " + code(r"Assets_downloads\Images") + " and " + code(r"Assets_downloads\PDF") + ".",
             "<b>Excel</b>, for the list in step 2 and the report in step 3.",
@@ -1088,7 +1088,7 @@ EN = {
             "<b>Colleagues cannot see your progress</b> in Teams while you work locally.",
             "<b>Work in one place per round</b>: locally or in Teams, not both. Otherwise the two folders "
             "drift apart.",
-            "<b>New version?</b> Copy the exe again from " + code(TOOLS) + " and replace the old one. Your old copy does not "
+            "<b>New version?</b> Copy the new exe again from " + code(TOOLS) + ". Your old copy does not "
             "update itself.",
         ]),
         ("h2", "After a round: copying back to Teams"),

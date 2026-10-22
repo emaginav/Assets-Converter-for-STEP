@@ -11,10 +11,10 @@ buttons instead of a terminal. No Python is needed on the computer that runs it.
 
 ### Start
 
-Double-click `Assets_Converter_for_STEP.exe`, from
+Double-click `Assets_Converter_for_STEP_v1.8.exe` (the number is the
+version; use the highest one you have), from
 `PRODUCT CONTENT\___TOOLS\Assets Converter for STEP`, where the manual and
-the quick guide are too. The version is in the top right of the window. The
-first time, Windows may show
+the quick guide are too. The first time, Windows may show
 a blue "Windows protected your PC" screen, because the program is not signed
 by a software publisher. Click **More info**, then **Run anyway**. If your
 laptop does not allow this, ask your IT department.
