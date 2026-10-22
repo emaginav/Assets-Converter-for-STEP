@@ -48,8 +48,13 @@ body {
   border-bottom: 2.2mm solid var(--strip);
 }
 .eyebrow { font-size: 8pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .8; margin: 0 0 2mm; }
-.mast h1 { font-size: 27pt; font-weight: 700; line-height: 1.05; margin: 0 0 3mm; }
-.lead { font-size: 10.6pt; line-height: 1.4; margin: 0; max-width: 165mm; opacity: .95; }
+.mast h1 { font-size: 25pt; font-weight: 700; line-height: 1.05; margin: 0 0 3mm; white-space: nowrap; }
+.lead { font-size: 10.2pt; line-height: 1.4; margin: 0; opacity: .95; }
+/* The window, on the right of the masthead as on the deck's title slide:
+   in a column it would be 77 mm tall, more than the page has to spare. */
+.mast { display: flex; align-items: center; gap: 6mm; }
+.mast-text { flex: 1; min-width: 0; }
+.shot { flex: none; width: 46mm; border: .6mm solid #fff; border-radius: 1mm; display: block; }
 
 /* Replaces */
 .replaces {
@@ -138,9 +143,12 @@ code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); p
 
 <article class="sheet" lang="nl">
   <header class="mast">
+    <div class="mast-text">
     <p class="eyebrow">Lyreco Benelux · Product Content · Versie 1.8</p>
     <h1>Assets Converter for STEP</h1>
     <p class="lead">Van leveranciersbestand tot upload in STEP met een paar klikken. Eén Windows-programma downloadt en hernoemt beelden en documenten van leveranciers, zet ze om naar de Lyreco-standaard, toetst ze aan de Asset Guidelines en verpakt ze voor de upload.</p>
+    </div>
+    <img class="shot" src="../app.png" alt="Het venster van Assets Converter for STEP">
   </header>
 
   <div class="replaces">
@@ -154,20 +162,12 @@ code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); p
         <ol class="steps">
           <li><div><b>Kies je map</b><span>Kies één keer je persoonsmap. De tool onthoudt ze en toont hoeveel beelden er per stap wachten.</span></div></li>
           <li><div><b>Downloaden &amp; hernoemen</b><span>Vul één Excel-lijst in met SAP-code, PG ID, Image number en een link of leveranciersbestandsnaam. Beelden krijgen hun SAP-naam (<code>14731396_d1</code>), documenten hun STEP-naam en map. <b class="inline">Archive list</b> maakt de lijst leeg na de ronde.</span></div></li>
-          <li><div><b>Beelden omzetten</b><span>Elk beeld wordt een JPG met witte achtergrond, met een Excel-rapport van wat ontbreekt.</span></div></li>
+          <li><div><b>Beelden omzetten</b><span>Elk beeld (.png, .psd, .heic, .webp …) wordt een JPG met witte achtergrond, met een Excel-rapport van wat ontbreekt.</span></div></li>
           <li><div><b>Zip-bestanden maken</b><span>Bundels van maximaal 400 beelden, klaar om op te laden in STEP. PDF's krijgen hun eigen zips.</span></div></li>
           <li><div><b>Na het opladen</b><span>Vink de opgeladen zips aan en verplaats ze naar DONE, zodat alleen open werk overblijft.</span></div></li>
         </ol>
       </section>
 
-      <section>
-        <h2>Elk gangbaar formaat in, één standaard uit</h2>
-        <div class="flow">
-          <span class="chip">.png</span><span class="chip">.webp</span><span class="chip">.avif</span><span class="chip">.tif</span><span class="chip">.gif</span><span class="chip">.bmp</span><span class="chip">.heic</span><span class="chip">.psd</span><span class="chip">.jpg</span>
-          <span class="arrow">→</span><span class="chip out">.jpg · RGB · wit</span>
-        </div>
-        <p class="small">Transparante achtergronden worden wit.</p>
-      </section>
 
 
 

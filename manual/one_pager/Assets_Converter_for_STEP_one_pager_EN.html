@@ -48,8 +48,13 @@ body {
   border-bottom: 2.2mm solid var(--strip);
 }
 .eyebrow { font-size: 8pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .8; margin: 0 0 2mm; }
-.mast h1 { font-size: 27pt; font-weight: 700; line-height: 1.05; margin: 0 0 3mm; }
-.lead { font-size: 10.6pt; line-height: 1.4; margin: 0; max-width: 165mm; opacity: .95; }
+.mast h1 { font-size: 25pt; font-weight: 700; line-height: 1.05; margin: 0 0 3mm; white-space: nowrap; }
+.lead { font-size: 10.2pt; line-height: 1.4; margin: 0; opacity: .95; }
+/* The window, on the right of the masthead as on the deck's title slide:
+   in a column it would be 77 mm tall, more than the page has to spare. */
+.mast { display: flex; align-items: center; gap: 6mm; }
+.mast-text { flex: 1; min-width: 0; }
+.shot { flex: none; width: 46mm; border: .6mm solid #fff; border-radius: 1mm; display: block; }
 
 /* Replaces */
 .replaces {
@@ -138,9 +143,12 @@ code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); p
 
 <article class="sheet" lang="en">
   <header class="mast">
+    <div class="mast-text">
     <p class="eyebrow">Lyreco Benelux · Product Content · Version 1.8</p>
     <h1>Assets Converter for STEP</h1>
     <p class="lead">From supplier file to STEP upload with a few clicks. One Windows program downloads and renames supplier images and documents, converts them to the Lyreco standard, checks them against the Asset Guidelines and packs them for upload.</p>
+    </div>
+    <img class="shot" src="../app.png" alt="The Assets Converter for STEP window">
   </header>
 
   <div class="replaces">
@@ -154,20 +162,12 @@ code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); p
         <ol class="steps">
           <li><div><b>Choose your folder</b><span>Pick your person folder once. The tool remembers it and shows how many images wait at each stage.</span></div></li>
           <li><div><b>Download &amp; rename</b><span>Fill in one Excel list with SAP code, PG ID, Image number and a link or the supplier's file name. Images get their SAP name (<code>14731396_d1</code>); documents get their STEP name and folder. <b class="inline">Archive list</b> empties it after the round.</span></div></li>
-          <li><div><b>Convert images</b><span>Every image becomes a white-background JPG, with an Excel report of what is missing.</span></div></li>
+          <li><div><b>Convert images</b><span>Every image (.png, .psd, .heic, .webp …) becomes a white-background JPG, with an Excel report of what is missing.</span></div></li>
           <li><div><b>Make zip files</b><span>Bundles of at most 400 images, ready to upload to STEP. PDFs get zips of their own.</span></div></li>
           <li><div><b>After uploading</b><span>Tick the uploaded zips and move them to DONE, so only open work remains.</span></div></li>
         </ol>
       </section>
 
-      <section>
-        <h2>Every common format in, one standard out</h2>
-        <div class="flow">
-          <span class="chip">.png</span><span class="chip">.webp</span><span class="chip">.avif</span><span class="chip">.tif</span><span class="chip">.gif</span><span class="chip">.bmp</span><span class="chip">.heic</span><span class="chip">.psd</span><span class="chip">.jpg</span>
-          <span class="arrow">→</span><span class="chip out">.jpg · RGB · white</span>
-        </div>
-        <p class="small">Transparent backgrounds become white.</p>
-      </section>
 
 
 
