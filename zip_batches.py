@@ -12,11 +12,19 @@ does not re-zip everything you have already uploaded.
 Files are only moved once all zips have been written without errors. If
 something goes wrong, 1_Converted_images/ is left untouched so you can simply
 run it again.
+
+Supplier PDFs with their full STEP name can be imported into STEP the same
+way: batch_zip_pdfs() zips every one still in a language folder under PDF/
+into PDF/ZIP/, and moves each file to the DONE folder next to it. PDFs named
+by SAP code only (RPA transfer) are dragged one by one and never zipped.
 """
 
+import datetime
 import shutil
 import zipfile
 from math import ceil
+
+import supplier_pdfs as sp
 
 BATCH_SIZE = 400
 
@@ -119,13 +127,81 @@ def batch_zip_files(folders, batch_size=BATCH_SIZE, clean=False, keep=False, log
     return created
 
 
+def batch_zip_pdfs(folders, batch_size=BATCH_SIZE, log=print):
+    """Zips every PDF with a full STEP name in the language folders under PDF/
+    into PDF/ZIP/, at most `batch_size` per zip, then moves each file to the
+    DONE folder of its own language folder. Returns the zip paths created."""
+    files, other = [], []
+    for d in sp.language_folders(folders):
+        for p in sorted(d.iterdir()):
+            if p.is_file() and p.suffix.lower() == ".pdf":
+                (files if sp.STEP_NAME.match(p.name) else other).append(p)
+    for p in other:
+        # A SAP-code name (RPA transfer) or a name of its own: STEP would not
+        # know what the document is.
+        log(f"NOTE: {p.relative_to(folders.pdfs.parent)} has no STEP name, not zipped")
+    if not files:
+        log(f"No PDFs with a STEP name in {folders.pdfs.name} - nothing to zip.")
+        return []
+
+    folders.pdf_zips.mkdir(parents=True, exist_ok=True)
+    folders.pdf_zips_done.mkdir(parents=True, exist_ok=True)
+    # The date is in the name, unlike the image zips: the PDFs are already in
+    # DONE once zipped, so overwriting a zip that is still waiting for upload
+    # would lose them from the upload without anyone noticing.
+    base_name = f"PDF_{folders.person_name()}_{datetime.date.today().isoformat()}"
+    total_batches = ceil(len(files) / batch_size)
+    log(f"{len(files)} PDF(s) -> {total_batches} zip part(s) of max {batch_size}")
+
+    created = []
+    for i in range(total_batches):
+        batch_files = files[i * batch_size:(i + 1) * batch_size]
+        zip_path = folders.pdf_zips / f"{base_name}_part{i + 1}_of_{total_batches}.zip"
+        n = 2
+        while zip_path.exists() or (folders.pdf_zips_done / zip_path.name).exists():
+            zip_path = folders.pdf_zips / f"{base_name}_{n}_part{i + 1}_of_{total_batches}.zip"
+            n += 1
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            for file_path in batch_files:
+                # Flat, as the image zips: the name says type and language.
+                zipf.write(file_path, file_path.name)
+        size_mb = zip_path.stat().st_size / (1024 * 1024)
+        log(f"Created: {zip_path.name} ({len(batch_files)} files, {size_mb:.1f} MB)")
+        created.append(zip_path)
+
+    # Only once every zip is written, as with the images.
+    moved, replaced = 0, 0
+    for p in files:
+        done = p.parent / sp.fl.PDFS_DONE
+        target = done / p.name
+        try:
+            done.mkdir(exist_ok=True)
+            if target.exists():
+                # An earlier upload of the same document: the newest one
+                # belongs in DONE, as in 5_Uploaded.
+                target.unlink()
+                replaced += 1
+            shutil.move(str(p), str(target))
+            moved += 1
+        except Exception as e:
+            log(f"ERROR moving {p.name} to DONE: {e}")
+    log(f"Done - {total_batches} zip file(s) in {folders.pdfs.name}\\{folders.pdf_zips.name}; "
+        f"{moved} PDF(s) moved to the DONE folder next to them")
+    if replaced:
+        log(f"  of which {replaced} replaced an older version in DONE")
+    return created
+
+
 def waiting_zips(folders):
-    """The zip files in 3_ZIP_uploads_STEP/ that have not been moved to DONE."""
-    return sorted(folders.zips.glob("*.zip")) if folders.zips.is_dir() else []
+    """The zip files still to upload: those in 3_ZIP_uploads_STEP/ and in
+    PDF/ZIP/ that have not been moved to DONE."""
+    return [z for directory in (folders.zips, folders.pdf_zips) if directory.is_dir()
+            for z in sorted(directory.glob("*.zip"))]
 
 
 def move_zips_to_done(folders, names=None, log=print):
-    """Moves zips from 3_ZIP_uploads_STEP/ to its DONE/ subfolder.
+    """Moves zips from 3_ZIP_uploads_STEP/ and PDF/ZIP/ to the DONE/ folder
+    next to them.
 
     `names` limits it to those file names, because parts of one round are
     often uploaded at different moments; None moves them all. A zip with the
@@ -137,14 +213,15 @@ def move_zips_to_done(folders, names=None, log=print):
         wanted = set(names)
         zips = [z for z in zips if z.name in wanted]
     if not zips:
-        log(f"No zip files in {folders.zips.name} to move.")
+        log("No zip files to move.")
         return 0
-    folders.zips_done.mkdir(parents=True, exist_ok=True)
     for z in zips:
-        target = folders.zips_done / z.name
+        done = folders.zips_done if z.parent == folders.zips else folders.pdf_zips_done
+        done.mkdir(parents=True, exist_ok=True)
+        target = done / z.name
         if target.exists():
             target.unlink()
         shutil.move(str(z), str(target))
         log(f"Moved to DONE: {z.name}")
-    log(f"{len(zips)} zip file(s) moved to {folders.zips.name}\\{folders.zips_done.name}")
+    log(f"{len(zips)} zip file(s) moved to DONE")
     return len(zips)

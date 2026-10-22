@@ -8,6 +8,7 @@ Pick your folder, then click through the steps:
   3. Convert images      (image_convert + sap_code_report)
   4. Make zip files      (zip_batches)
   5. After uploading     (move the zips to DONE)
+  Clean up                (empty backup and DONE folders, when the user decides)
 
 The work itself runs in a background thread, so the window stays responsive
 and messages appear as they happen. Every message goes through a queue that
@@ -28,6 +29,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 import asset_guidelines as ag
+import cleanup
 import folders as fl
 import supplier_files as sf
 import supplier_pdfs as sp
@@ -36,7 +38,7 @@ from image_convert import (AVIF_SUPPORTED, HEIC_SUPPORTED, IMAGE_EXTS, convert_i
 from lyreco_theme import COLORS, resolve_fonts
 from sap_code_report import create_report, latest_report
 from version import APP_NAME, APP_VERSION
-from zip_batches import batch_zip_files, move_zips_to_done, waiting_zips
+from zip_batches import batch_zip_files, batch_zip_pdfs, move_zips_to_done, waiting_zips
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -110,6 +112,11 @@ class App(tk.Tk):
 
         self.keep_originals = tk.BooleanVar(value=False)
         self.clean_zips = tk.BooleanVar(value=False)
+        # "step" (full STEP name) or "rpa" (SAP code only, for the robot that
+        # picks the files up from SharePoint). Remembered: a person works
+        # one way or the other, not both in turn.
+        self.pdf_naming = tk.StringVar(value="rpa" if self.settings.get("pdf_naming") == "rpa"
+                                       else "step")
         self.folder_text = tk.StringVar(value="No folder chosen yet")
         self.status_text = tk.StringVar(value="")
 
@@ -155,6 +162,12 @@ class App(tk.Tk):
                     indicatorforeground=c["primary"], upperbordercolor=c["primary_muted"],
                     lowerbordercolor=c["primary_muted"])
         s.map("Card.TCheckbutton", background=[("active", c["surface"])],
+              indicatorbackground=[("disabled", c["bg"])])
+        s.configure("Card.TRadiobutton", background=c["surface"], foreground=c["text"],
+                    indicatorsize=int(14 * self.scale), indicatorbackground=c["surface"],
+                    indicatorforeground=c["primary"], upperbordercolor=c["primary_muted"],
+                    lowerbordercolor=c["primary_muted"])
+        s.map("Card.TRadiobutton", background=[("active", c["surface"])],
               indicatorbackground=[("disabled", c["bg"])])
 
         s.configure("Primary.TButton", background=c["primary"], foreground="white",
@@ -281,9 +294,13 @@ class App(tk.Tk):
                          "images land in 2_Image_Downloads with their SAP name and their real "
                          "extension (a .png stays .png). Skip this step if your images already "
                          "have SAP names. Documents go on the PDF sheet and land in the PDF folder "
-                         "next to Images, e.g. SDS_NLBX_14731396_2026-10-21.pdf.")
+                         "next to Images, e.g. SDS_NLBX_14731396_2026-10-21.pdf for STEP, or "
+                         "14731396.pdf for the RPA transfer to SharePoint. 'Make PDF zips' "
+                         "bundles all STEP-named PDFs into PDF\\ZIP, at most 400 per zip, and moves "
+                         "them to the DONE folder next to them.")
         self._button(row, "Download & rename", self.download_rename, primary=True)
         self._button(row, "Open list", self.open_list)
+        self._button(row, "Archive list", self.archive_list)
         self._button(row, "Open supplier folder", self.open_supplier)
         # A row of its own: PDFs are a separate job, done when a supplier sends
         # documents, and five buttons on one row do not fit a narrow window.
@@ -291,7 +308,19 @@ class App(tk.Tk):
         pdf_row.configure(borderwidth=0)
         pdf_row.pack(fill="x", pady=(8, 0))
         self._button(pdf_row, "Download PDFs", self.download_pdfs)
+        # Only for STEP names; _set_buttons greys it out for RPA transfer.
+        self.pdf_zip_button = self._button(pdf_row, "Make PDF zips", self.make_pdf_zips)
         self._button(pdf_row, "Open PDF folder", self.open_pdfs)
+        naming_row = ttk.Frame(self.nametowidget(row.winfo_parent()), style="Card.TFrame", padding=0)
+        naming_row.configure(borderwidth=0)
+        naming_row.pack(fill="x", pady=(6, 0))
+        ttk.Label(naming_row, text="PDF names for:", style="Card.TLabel").pack(side="left")
+        for value, text in [("step", "STEP upload (SDS_NLBX_14731396_2026-10-21.pdf)"),
+                            ("rpa", "RPA transfer (14731396.pdf)")]:
+            rb = ttk.Radiobutton(naming_row, text=text, value=value, variable=self.pdf_naming,
+                                 command=self._save_pdf_naming, style="Card.TRadiobutton")
+            rb.pack(side="left", padx=(8, 0))
+            self.action_buttons.append(rb)
 
         # 3. convert
         row = self._card(steps, "3", "Convert images",
@@ -318,8 +347,9 @@ class App(tk.Tk):
 
         # 5. after upload
         row = self._card(steps, "5", "After uploading to STEP",
-                         "Tick the zip files you have uploaded. They move to "
-                         "3_ZIP_uploads_STEP\\DONE, so only zips that still need uploading remain.")
+                         "Tick the zip files you have uploaded, images and PDFs. They move to the "
+                         "DONE folder next to them (3_ZIP_uploads_STEP\\DONE or PDF\\ZIP\\DONE), "
+                         "so only zips that still need uploading remain.")
         # One checkbox per waiting zip, rebuilt by _refresh(). Parts of one
         # round are often uploaded at different moments, hence per zip.
         self.zip_list = tk.Frame(self.nametowidget(row.winfo_parent()), bg=c["surface"])
@@ -329,6 +359,30 @@ class App(tk.Tk):
         self._button(row, "Move ticked zips to DONE", self.zips_done)
         self._button(row, "Tick all", lambda: self._tick_all(True))
         self._button(row, "Untick all", lambda: self._tick_all(False))
+
+        # Clean up: no number, it is not part of a round. Done now and then,
+        # when the user decides the backups may go.
+        row = self._card(steps, None, "Clean up",
+                         "Tick the folders you no longer need and click 'Empty ticked …' to free "
+                         "space. Images and PDFs are cleaned up separately. Everything in a ticked "
+                         "folder is deleted for good; the folders themselves stay.")
+        card = self.nametowidget(row.winfo_parent())
+        self.clean_vars, self.clean_checks = {}, {}
+        for group, title, button in [(cleanup.IMAGES, "Images", "Empty ticked image folders"),
+                                     (cleanup.PDFS, "PDF", "Empty ticked PDF folders")]:
+            tk.Label(card, text=title, bg=c["surface"], fg=c["primary"],
+                     font=(self.font, 10, "bold")).pack(anchor="w", pady=(4, 0), before=row)
+            for key, _, label in (t for t in cleanup.LABELS if t[1] == group):
+                self.clean_vars[key] = tk.BooleanVar(value=False)
+                cb = ttk.Checkbutton(card, text=label, variable=self.clean_vars[key],
+                                     style="Card.TCheckbutton")
+                cb.pack(anchor="w", pady=1, before=row)
+                self.clean_checks[key] = (cb, label)
+                self.action_buttons.append(cb)
+            buttons = ttk.Frame(card, style="Card.TFrame", padding=0)
+            buttons.configure(borderwidth=0)
+            buttons.pack(fill="x", pady=(4, 6), before=row)
+            self._button(buttons, button, lambda g=group, t=title: self.empty_folders(g, t))
 
         # log
         log_head = tk.Frame(log_area, bg=c["bg"])
@@ -417,6 +471,11 @@ class App(tk.Tk):
         self._step_done("1")
         self._refresh()
 
+    def _save_pdf_naming(self):
+        self.settings["pdf_naming"] = self.pdf_naming.get()
+        save_settings(self.settings)
+        self._set_buttons()
+
     def _step_done(self, step, partial=None):
         """Turns a step's title green with a tick, or orange with a count such
         as '84/87' when only part of it succeeded, and the steps after it back
@@ -437,7 +496,7 @@ class App(tk.Tk):
             supplier = fl.count_files(f.supplier, IMAGE_EXTS)
             waiting = fl.count_files(f.downloads, IMAGE_EXTS)
             converted = fl.count_files(f.converted, {".jpg"})
-            zips = fl.count_files(f.zips, {".zip"})
+            zips = len(waiting_zips(f))
             variants = len(load_variants(f))
             if variants:
                 waiting = f"{waiting} (+{variants} variants)"
@@ -445,7 +504,18 @@ class App(tk.Tk):
                 f"Supplier images: {supplier}     ·     To convert: {waiting}     ·     "
                 f"Ready to zip: {converted}     ·     Zips to upload: {zips}")
         self._rebuild_zip_list()
+        self._refresh_cleanup()
         self._set_buttons()
+
+    def _refresh_cleanup(self):
+        """Shows how many files and how much space each folder takes."""
+        sizes = ({key: cleanup.usage(dirs, which)
+                  for key, _, _, dirs, which in cleanup.targets(self.folders)}
+                 if self.folders else {})
+        for key, (cb, label) in self.clean_checks.items():
+            count, size = sizes.get(key, (0, 0))
+            cb.configure(text=f"{label}   ({count} files, {cleanup.human_size(size)})"
+                         if self.folders else label)
 
     def _rebuild_zip_list(self):
         """One checkbox per zip still in 3_ZIP_uploads_STEP. A tick survives
@@ -480,6 +550,9 @@ class App(tk.Tk):
         state = "disabled" if self.busy else "normal"
         for b in self.action_buttons + self.zip_checks:
             b.configure(state=state)
+        if self.pdf_naming.get() == "rpa":
+            # RPA files are dragged one by one, never zipped.
+            self.pdf_zip_button.configure(state="disabled")
 
     def _need_folder(self):
         if self.folders:
@@ -563,28 +636,80 @@ class App(tk.Tk):
     def download_pdfs(self):
         if not self._need_folder():
             return
-        folders = self.folders
+        folders, rpa = self.folders, self.pdf_naming.get() == "rpa"
 
         def work():
             try:
-                stats = sp.prepare_pdfs(folders, log=self.log)
+                stats = sp.prepare_pdfs(folders, rpa=rpa, log=self.log)
             except sf.ListInUse as e:
                 return ("warn", str(e)), False
             if stats is None:
                 return ("info", f"Fill in the {sf.PDF_SHEET} sheet of {sf.LIST_NAME} in "
                                 "0_Supplier_Downloads first (click 'Open list'), then try again."), False
             where = f"{folders.pdfs.parent.name}\\{folders.pdfs.name}"
+            renamed = (f"\n\n{stats['renamed']} PDF(s) already there were renamed to their SAP code."
+                       if stats["renamed"] else "")
             # The colour of step 2 stays about the images: PDFs do not go on
             # to steps 3-5, so they say nothing about where the round stands.
             if stats["failed"]:
                 return ("warn", f"{len(stats['failed'])} row(s) failed and "
                                 f"{stats['ok']} PDF(s) were placed in {where}.\n\n"
-                                f"The Result column in {stats['result_file'].name} says why."), False
+                                f"The Result column in {stats['result_file'].name} says why."
+                                + renamed), False
             return ("info", f"{stats['ok']} PDF(s) placed in {where}"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
-                            + "."), False
+                            + "." + renamed), False
 
-        self._run("Download PDFs", work, "2")
+        self._run("Download PDFs for " + ("RPA transfer" if rpa else "STEP upload"), work, "2")
+
+    def make_pdf_zips(self):
+        if not self._need_folder():
+            return
+        folders = self.folders
+
+        def work():
+            created = batch_zip_pdfs(folders, log=self.log)
+            if not created:
+                return ("info", "There are no PDFs with a STEP name to zip in the PDF folder.\n\n"
+                                "Download PDFs with 'STEP upload' chosen first."), False
+            # Like Download PDFs, this leaves the colour of step 2 alone.
+            return ("info", f"{len(created)} zip file(s) are ready in "
+                            f"{folders.pdfs.name}\\{folders.pdf_zips.name}.\n\n"
+                            "Upload them to STEP, then tick them in step 5."), False
+
+        self._run("Make PDF zips", work, "2")
+
+    def archive_list(self):
+        if not self._need_folder():
+            return
+        folders = self.folders
+        try:
+            images, pdfs = sf.list_rows(folders)
+        except sf.ListInUse as e:
+            messagebox.showwarning(APP_NAME, str(e), parent=self)
+            return
+        if not images + pdfs:
+            messagebox.showinfo(APP_NAME, f"{sf.LIST_NAME} is already empty.", parent=self)
+            return
+        if not messagebox.askyesno(
+                APP_NAME,
+                f"Is this round finished?\n\n{sf.LIST_NAME} has {images} row(s) on the Images sheet "
+                f"and {pdfs} on the PDF sheet. A copy with the results is saved in "
+                f"0_Supplier_Downloads\\{fl.LISTS}, and the list is emptied for the next round.",
+                parent=self):
+            return
+
+        def work():
+            try:
+                copy = sf.archive_list(folders, log=self.log)
+            except sf.ListInUse as e:
+                return ("warn", str(e)), False
+            if copy is None:
+                return ("info", f"{sf.LIST_NAME} is already empty."), False
+            return ("info", f"The list is saved as {copy.name} in "
+                            f"0_Supplier_Downloads\\{fl.LISTS}, and is empty again."), False
+
+        self._run("Archive list", work, "2")
 
     def convert(self):
         if not self._need_folder():
@@ -650,7 +775,7 @@ class App(tk.Tk):
         if not messagebox.askyesno(
                 APP_NAME,
                 f"Have these {len(ticked)} zip file(s) been uploaded to STEP?\n\n{listing}\n\n"
-                "They will be moved to 3_ZIP_uploads_STEP\\DONE.", parent=self):
+                "They will be moved to the DONE folder next to them.", parent=self):
             return
         folders = self.folders
 
@@ -661,6 +786,43 @@ class App(tk.Tk):
             return None, not waiting_zips(folders)
 
         self._run("Move ticked zips to DONE", work, "5")
+
+    def empty_folders(self, group, title):
+        """Empties the ticked folders of one group: a tick under PDF never
+        empties anything when the Images button is clicked, or the other way."""
+        if not self._need_folder():
+            return
+        keys = [key for key, g, _ in cleanup.LABELS if g == group and self.clean_vars[key].get()]
+        if not keys:
+            messagebox.showinfo(APP_NAME, f"Tick the {title} folders you want to empty first.",
+                                parent=self)
+            return
+        folders = self.folders
+        chosen = [(label, cleanup.usage(dirs, which))
+                  for key, _, label, dirs, which in cleanup.targets(folders) if key in keys]
+        listing = "\n".join(f"  • {label.split(' (')[0]}: {count} files, {cleanup.human_size(size)}"
+                             for label, (count, size) in chosen)
+        total = cleanup.human_size(sum(size for _, (_, size) in chosen))
+        report = ("\n\nThe report's count of images uploaded earlier starts again from zero."
+                  if "uploaded" in keys else "")
+        if not messagebox.askyesno(
+                APP_NAME,
+                f"Delete everything in these folders for good?\n\n{listing}\n\nTotal: {total}. "
+                "The files do not go to the Recycle Bin of this computer; in a Teams folder, "
+                "SharePoint's recycle bin keeps them for a while." + report,
+                icon="warning", default="no", parent=self):
+            return
+        for key in keys:
+            self.clean_vars[key].set(False)
+
+        def work():
+            deleted, freed, failed = cleanup.empty(folders, keys, log=self.log)
+            if failed:
+                return ("warn", f"{failed} file(s) could not be deleted; see the messages. "
+                                f"{deleted} file(s) were deleted."), False
+            return ("info", f"{deleted} file(s) deleted, {cleanup.human_size(freed)} freed."), False
+
+        self._run(f"Clean up {title}", work, None)
 
     # ── opening things ────────────────────────────────────────────────
 
@@ -708,6 +870,7 @@ def self_test(result_file):
     the file.
     """
     import tempfile
+    import zipfile
     from openpyxl import load_workbook
     from PIL import Image
 
@@ -767,7 +930,72 @@ def self_test(result_file):
                   and (f.pdfs / "Safety Data Sheet" / "NL" / "SDS_NLBX_111_2026-01-05.pdf").exists()
                   and (f.pdfs / "Instruction for Use" / "FR" / "IFU_FRBX_556_2026-01-05.pdf").exists())
         lines.append(f"pdf: {'ok' if pdf_ok else pdfs}")
-        ok = ok and rename_ok and pdf_ok
+
+        # RPA naming, in a person folder of its own: a STEP name already
+        # there is renamed to the SAP code, the same SAP code goes to two
+        # folders without clashing, and every language folder gets DONE.
+        r = fl.Folders(Path(tmp) / "RPA Test" / "Assets_downloads" / "Images")
+        r.create_missing()
+        (r.supplier / "sheet.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        old = r.pdfs / "Technical Sheet" / "EN"
+        old.mkdir(parents=True)
+        (old / "TS_ENBX_888_2026-01-05.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        sf.make_template(r)
+        wb = load_workbook(sf.list_path(r))
+        for row_number, row in enumerate([("777", "", "SDS", "NLBX", 2026, 1, 5, "sheet.pdf"),
+                                          ("777", "", "TS", "ENBX", 2026, 1, 5, "sheet.pdf")],
+                                         start=2):
+            for c, value in enumerate(row, start=1):
+                wb[sf.PDF_SHEET].cell(row=row_number, column=c, value=value or None)
+        wb.save(sf.list_path(r))
+        rpa = sp.prepare_pdfs(r, rpa=True, log=lambda _: None)
+        rpa_ok = (rpa is not None and rpa["ok"] == 2 and rpa["renamed"] == 1
+                  and (old / "888.pdf").exists() and (old / "777.pdf").exists()
+                  and (r.pdfs / "Safety Data Sheet" / "NL" / "777.pdf").exists()
+                  and all((d / fl.PDFS_DONE).is_dir() for d in sp.language_folders(r))
+                  and (f.pdfs / "Safety Data Sheet" / "NL" / fl.PDFS_DONE).is_dir())
+        lines.append(f"pdf rpa: {'ok' if rpa_ok else rpa}")
+
+        # PDF zips: the three STEP-named PDFs go into one zip and to the DONE
+        # next to them, replacing an older one there; a name of its own stays.
+        sds = f.pdfs / "Safety Data Sheet" / "NL"
+        (sds / fl.PDFS_DONE / "SDS_NLBX_111_2026-01-05.pdf").write_bytes(b"old")
+        (sds / "notes.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        pdf_zips = batch_zip_pdfs(f, log=lambda _: None)
+        names = (zipfile.ZipFile(pdf_zips[0]).namelist() if len(pdf_zips) == 1 else [])
+        moved = move_zips_to_done(f, names=[z.name for z in pdf_zips], log=lambda _: None)
+        pdf_zip_ok = (sorted(names) == ["IFU_FRBX_555_2026-01-05.pdf", "IFU_FRBX_556_2026-01-05.pdf",
+                                        "SDS_NLBX_111_2026-01-05.pdf"]
+                      and (sds / fl.PDFS_DONE / "SDS_NLBX_111_2026-01-05.pdf").read_bytes() != b"old"
+                      and not (sds / "SDS_NLBX_111_2026-01-05.pdf").exists()
+                      and (sds / "notes.pdf").exists()
+                      and (f.pdfs / "Instruction for Use" / "FR" / fl.PDFS_DONE
+                           / "IFU_FRBX_556_2026-01-05.pdf").exists()
+                      and moved == 1 and (f.pdf_zips_done / pdf_zips[0].name).exists()
+                      and not (f.pdf_zips / fl.PDFS_DONE / fl.PDFS_DONE).exists())
+        lines.append(f"pdf zips: {'ok' if pdf_zip_ok else names}")
+
+        # Run again with the same list after zipping: the documents are in
+        # DONE now and are skipped, not downloaded and zipped again.
+        again = sp.prepare_pdfs(f, log=lambda _: None)
+        pdf_again_ok = (again is not None and again["ok"] == 0 and again["skipped"] == 3
+                        and len(again["failed"]) == 1)
+        lines.append(f"pdf again: {'ok' if pdf_again_ok else again}")
+
+        # Clean up of the PDF group: the PDF DONE folders, PDF/ZIP/DONE and
+        # the supplier PDFs (sheet.pdf) in 0_Supplier_Downloads/DONE are
+        # emptied; the folders, desktop.ini and the supplier images stay.
+        (sds / fl.PDFS_DONE / "desktop.ini").write_text("[.ShellClassInfo]")
+        deleted, _, failed = cleanup.empty(f, {"pdf_done", "pdf_zips_done", "supplier_pdfs"},
+                                           log=lambda _: None)
+        clean_ok = (deleted == 5 and not failed
+                    and cleanup.usage([sds / fl.PDFS_DONE]) == (0, 0)
+                    and (sds / fl.PDFS_DONE / "desktop.ini").exists()
+                    and f.pdf_zips_done.is_dir() and not any(f.pdf_zips_done.iterdir())
+                    and not (f.supplier_done / "sheet.pdf").exists()
+                    and (f.supplier_done / "24-185_d0.png").exists())
+        lines.append(f"clean up: {'ok' if clean_ok else (deleted, failed)}")
+        ok = ok and rename_ok and pdf_ok and rpa_ok and pdf_zip_ok and pdf_again_ok and clean_ok
 
         for ext, mode, color in samples:
             try:
@@ -783,6 +1011,23 @@ def self_test(result_file):
         ok = ok and variants_ok
         report = create_report(f, log=lambda _: None)
         zips = batch_zip_files(f, log=lambda _: None)
+
+        # The same list again after zipping: every image is in 5_Uploaded and
+        # is skipped instead of downloaded again. Then the list is archived
+        # and empty, with its formulas and How to back.
+        again = sf.prepare(f, log=lambda _: None)
+        again_ok = again is not None and again["ok"] == 0 and not again["failed"]
+        lines.append(f"rename again: {'ok' if again_ok else again}")
+        archived = sf.archive_list(f, log=lambda _: None)
+        wb = load_workbook(sf.list_path(f))
+        archive_ok = (archived is not None and archived.parent == f.lists
+                      and sf.list_rows(f) == (0, 0)
+                      and len(sf.read_rows(load_workbook(archived)[sf.IMAGES_SHEET],
+                                           sf.HEADERS[:5])) == 6
+                      and str(wb[sf.PDF_SHEET]["I2"].value).startswith("=")
+                      and wb.sheetnames == [sf.IMAGES_SHEET, sf.PDF_SHEET, sf.HOWTO_SHEET])
+        lines.append(f"archive list: {'ok' if archive_ok else archived}")
+        ok = ok and again_ok and archive_ok
         lines.append(f"avif support: {AVIF_SUPPORTED}, heic support: {HEIC_SUPPORTED}")
         lines.append(f"failed: {stats['failed'] if stats else 'no stats'}")
         lines.append(f"report: {report is not None}, zips: {len(zips)}")

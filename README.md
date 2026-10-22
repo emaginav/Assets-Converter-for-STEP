@@ -1,6 +1,6 @@
 # Image Converter for STEP
 
-Version 1.4
+Version 1.8
 
 A small Windows program that prepares product images for upload to STEP. It
 does the same work as the three Python scripts in the `new-person` folder
@@ -11,7 +11,7 @@ buttons instead of a terminal. No Python is needed on the computer that runs it.
 
 ### Start
 
-Double-click `Image_Converter_for_STEP_v1.4.exe` (the number is the
+Double-click `Image_Converter_for_STEP_v1.8.exe` (the number is the
 version; use the highest one you have). The first time, Windows may show
 a blue "Windows protected your PC" screen, because the program is not signed
 by a software publisher. Click **More info**, then **Run anyway**. If your
@@ -56,8 +56,15 @@ laptop does not allow this, ask your IT department.
    if there is no original. Other links, including anything after a `?`, are
    used exactly as pasted.
    Nothing in `2_Image_Downloads` is overwritten; a SAP name that is already
-   there is skipped. Supplier files whose rows all succeeded move to
-   `0_Supplier_Downloads\DONE`. Empty the list before the next round.
+   there is skipped, and so is one already converted or zipped
+   (`1_Converted_images`, `5_Uploaded`), so a list that was not emptied does
+   not download everything again. To replace such an image on purpose,
+   delete its .jpg there first. Supplier files whose rows all succeeded move
+   to `0_Supplier_Downloads\DONE`.
+   **When the round is finished**, close the list and click **Archive list**:
+   a copy with the Result column goes to `0_Supplier_Downloads\Lists`
+   (`Rename_list_2026-10-22_1430.xlsx`) and the Images and PDF sheets are
+   empty again, with their dropdowns and the DOC name formula.
    Skip this step when your images already have SAP names.
 
    **Documents** (safety data sheets, technical sheets, ...) go on the
@@ -79,8 +86,29 @@ laptop does not allow this, ask your IT department.
    their type and language, e.g. `PDF\Safety Data Sheet\NL`; the Result
    column says which. Every person's PDF folder already has that structure;
    a type or language folder that is missing is made. A download that is
-   not a PDF is not placed, and a name that is already there is skipped.
+   not a PDF is not placed, and a name that is already there, or already in
+   the `DONE` folder next to it, is skipped.
    PDFs do not change the colour of step 2, which stays about the images.
+
+   Under the PDF buttons, choose what the names are for. **STEP upload**
+   gives the full name above. **RPA transfer** is for when you drag the
+   files to the SharePoint folder of the robot: the file gets only its SAP
+   code, `14731396.pdf`, in the same type and language folder. With RPA
+   transfer, files with a full STEP name that are already in the PDF folder
+   are renamed to their SAP code too (as `Rename-PdfToSapCode.ps1` did); a
+   SAP code that is already there is not overwritten. The tool remembers
+   your choice. Either way, every language folder gets an empty `DONE`
+   folder, for the files you have uploaded or transferred.
+
+   To import STEP-named PDFs into STEP in one go, click **Make PDF zips**
+   (only with STEP upload chosen). It goes through the whole `PDF` folder and
+   bundles every PDF with a full STEP name that is not in a `DONE` folder
+   yet into zip files of at most 400, in `PDF\ZIP`, named
+   `PDF_<person>_<date>_part1_of_2.zip`. Each zipped PDF then moves to the
+   `DONE` folder next to it (`PDF\Safety Data Sheet\NL\DONE`); an older file
+   with the same name there is replaced. PDFs without a STEP name are left
+   where they are and listed in the messages. After uploading, tick the PDF
+   zips in step 5, like the image zips; they move to `PDF\ZIP\DONE`.
    A list made by an older version is updated by itself: its `List` sheet
    becomes `Images` and the `PDF` sheet is added.
 3. **Convert images.** Put the downloaded images in `2_Image_Downloads`, then
@@ -110,10 +138,11 @@ laptop does not allow this, ask your IT department.
 4. **Make zip files.** Click **Make zip files**. The images are bundled into
    zip files of at most 400, in `3_ZIP_uploads_STEP`, and moved to the
    `5_Uploaded` archive. Click **Open zip folder** and upload the zips to STEP.
-5. **After uploading.** Every zip still waiting in `3_ZIP_uploads_STEP` has
-   its own tick box. Tick the zips you have uploaded (or click **Tick all**),
-   then click **Move ticked zips to DONE**. They move to
-   `3_ZIP_uploads_STEP\DONE`, so only zips that still need uploading remain.
+5. **After uploading.** Every zip still waiting in `3_ZIP_uploads_STEP` or
+   `PDF\ZIP` has its own tick box. Tick the zips you have uploaded (or click
+   **Tick all**), then click **Move ticked zips to DONE**. They move to the
+   `DONE` folder next to them (`3_ZIP_uploads_STEP\DONE` or `PDF\ZIP\DONE`),
+   so only zips that still need uploading remain.
 
 ### Options
 
@@ -122,11 +151,39 @@ laptop does not allow this, ask your IT department.
 - **Delete old zip files first:** removes zip files from an earlier round that
   are still in `3_ZIP_uploads_STEP` before making new ones.
 
+### Clean up
+
+The backup and DONE folders are never emptied by the tool itself, so they
+keep growing. When you decide you no longer need what is in them, tick them
+in **Clean up** at the bottom of the window. Images and PDFs are separate
+processes, so each has its own button: **Empty ticked image folders** and
+**Empty ticked PDF folders**; a button only empties the ticked folders of its
+own group. Each folder shows how many files it holds and how much space they
+take.
+
+- **Images:** `4_Converted_Done` (the originals after converting),
+  `5_Uploaded` (the archive of zipped images; the report's count of images
+  uploaded earlier then starts again from zero), `3_ZIP_uploads_STEP\DONE`
+  (uploaded image zips) and the supplier images in `0_Supplier_Downloads\DONE`.
+- **PDF:** `PDF\…\DONE` (the DONE folders in every language folder),
+  `PDF\ZIP\DONE` (uploaded PDF zips) and the supplier PDFs in
+  `0_Supplier_Downloads\DONE`.
+
+`0_Supplier_Downloads\DONE` holds the supplier originals of both processes:
+the images button deletes everything in it except the .pdf files, the PDF
+button only the .pdf files.
+
+The tool asks for confirmation first. Everything in the ticked folders is
+deleted for good, not moved to the Recycle Bin of this computer; the folders
+themselves stay. In a synced Teams folder, SharePoint's recycle bin still
+keeps the files for a while.
+
 ### Good to know
 
 - The program only works inside the folder you chose. It never touches
   anyone else's files.
 - Nothing is deleted without a backup: originals go to `4_Converted_Done`.
+  Only **Clean up** deletes, and only the folders you tick.
   No backup zip is made any more (up to 1.6 one was made before every
   conversion); older `Images_backup_….zip` files can be deleted.
 - A file that cannot be converted stays in `2_Image_Downloads`, and the
@@ -144,7 +201,8 @@ laptop does not allow this, ask your IT department.
 | `image_convert.py` | Conversion rules, ported from `convert_to_jpg.py`. |
 | `sap_code_report.py` | The Excel report, ported from the template's `sap_code_report.py`. |
 | `asset_guidelines.py` | The check against the Lyreco Asset Guidelines; only reports. |
-| `zip_batches.py` | Zipping and moving to DONE, ported from `ZIP_file_400.py`. |
+| `cleanup.py` | Clean up: empties the backup and DONE folders the user ticks. |
+| `zip_batches.py` | Zipping and moving to DONE, ported from `ZIP_file_400.py`; also the PDF zips. |
 | `folders.py` | The folder layout, and finding it from whatever folder was picked. |
 | `lyreco_theme.py` | Lyreco colours and fonts, from STEP Content Studio. |
 | `version.py` | The version number, in one place. |
@@ -154,6 +212,13 @@ change to one belongs in the other too, or the two will drift apart.
 
 - **Run from source:** double-click `start_tool.bat`. This needs Python with
   `pillow`, `pillow-heif` and `openpyxl`.
+- **Test from source:** `py app.py --self-test result.txt` runs the same
+  self-test as the build (rename list, PDFs, variants, every image format,
+  report, zips) and writes **PASS** or **FAIL** to `result.txt`. Without
+  `pillow-heif` it says FAIL because of HEIC alone; the Python of the build
+  environment (`%LOCALAPPDATA%\ImageConverterSTEP-build\.venv\Scripts\python.exe`)
+  has everything. When the tool learns something new, add a case to
+  `self_test()` in `app.py`.
 - **Build the exe:** double-click `build_exe.bat`. It sets up a clean build
   environment in `%LOCALAPPDATA%\ImageConverterSTEP-build` (outside OneDrive
   on purpose), builds `dist\Image_Converter_for_STEP_v<version>.exe` (the
@@ -164,7 +229,11 @@ change to one belongs in the other too, or the two will drift apart.
   history below, rebuild, and share the new exe. Then update the user manual
   (below).
 - **User manual:** `manual\make_manual.py` writes the Dutch and English PDF
-  manual, with bookmarks per chapter. Double-click `manual\make_manual.bat`:
+  manual, with bookmarks per chapter, and a one-page quick guide in both
+  languages (`Snelstart_…_NL.pdf`, `Quick_guide_…_EN.pdf`): one round in five
+  steps, the Excel list and the common messages, to keep next to the
+  keyboard. The script warns when a quick guide runs over one page; shorten
+  its text then. Double-click `manual\make_manual.bat`:
   it writes the PDFs straight to
   `___TOOLS\Image Converter for STEP\Handleiding_Collect_Assets` when that
   Teams folder is synced on this PC, otherwise to `manual\output`. The version
@@ -177,6 +246,20 @@ can sit in a shared folder.
 
 ## Version history
 
+- **1.8** (2026-10-22): PDF names for STEP upload or for RPA transfer, chosen
+  in step 2. RPA transfer names the documents by SAP code only
+  (`14731396.pdf`, in the same type and language folder) and renames full
+  STEP names already in the PDF folder, replacing `Rename-PdfToSapCode.ps1`.
+  Every language folder under `PDF` gets a `DONE` folder. New button **Make
+  PDF zips**: all STEP-named PDFs into zips of at most 400 in `PDF\ZIP`, each
+  file to the `DONE` folder next to it; step 5 lists the PDF zips too and
+  moves them to `PDF\ZIP\DONE`. New **Clean up** at the bottom of the window:
+  empty `4_Converted_Done`, `5_Uploaded` and the DONE folders in `Images` and
+  `PDF`, each ticked separately, with one button for images and one for PDFs,
+  to free space. New button **Archive list**: a copy of the list with its
+  results to `0_Supplier_Downloads\Lists`, and an empty list for the next
+  round. Images already in `1_Converted_images` or `5_Uploaded` and PDFs
+  already in `DONE` are skipped instead of downloaded again.
 - **1.7.2** (2026-10-21): fill down works as in Excel: a variant gets the
   source rows of its PG ID just above it, so a block of NL documents with
   its variants, then a block of FR documents with the same variants, gives

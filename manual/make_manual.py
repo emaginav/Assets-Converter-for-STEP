@@ -1,6 +1,7 @@
 r"""
 Builds the user manual of Image Converter for STEP as two PDFs, Dutch and
-English, with bookmarks per chapter. Run make_manual.bat rather than this.
+English, with bookmarks per chapter, and a one-page quick guide in both
+languages. Run make_manual.bat rather than this.
 
     python make_manual.py [output folder]
 
@@ -392,7 +393,7 @@ NL = {
                    ["4  Make zip files", "De afbeeldingen worden gebundeld in zip-bestanden van maximaal 400 stuks."],
                    ["5  After uploading", "Zips die je in STEP hebt opgeladen, vink je af. Ze gaan naar "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "De Image Converter met stap 1 tot 3 en de meldingen onderaan. Stap 4 en 5 staan eronder; "
+        ("img", "De Image Converter met stap 1 tot 3 en de meldingen onderaan. Stap 4, 5 en Clean up staan eronder; "
                 "met het muiswiel of de schuifbalk scrol je ernaartoe."),
         ("h2", "Wat betekenen de kleuren?"),
         ("table", [["Titel van de stap", "Betekenis"],
@@ -551,7 +552,9 @@ NL = {
             "Klik op <b>Download & rename</b>. Elke afbeelding komt met haar SAP-naam in "
             + code("2_Image_Downloads") + ". In de kolom <b>Result</b> staat per rij wat er gebeurd is, en "
             "de titel van stap 2 wordt groen of oranje.",
-            "Maak de lijst leeg voor de volgende ronde.",
+            "Is de ronde klaar? Sluit de lijst en klik op <b>Archive list</b>: de tool bewaart een kopie met "
+            "de resultaten in " + code(r"0_Supplier_Downloads\Lists") + " en maakt de lijst leeg voor de "
+            "volgende ronde.",
         ]),
         ("h2", "Wat de tool in stap 2 voor je regelt"),
         ("bullets", [
@@ -613,6 +616,29 @@ NL = {
               + code(r"3_ZIP_uploads_STEP\DONE") + ", zodat alleen de zips blijven staan die nog moeten. "
               "Je mag de delen van één ronde op verschillende momenten afvinken."),
 
+        ("h2", "Opruimen · Clean up"),
+        ("p", "De back-up- en DONE-mappen worden nooit vanzelf leeggemaakt en worden dus steeds groter. "
+              "Vind jij dat ze leeg mogen, om plaats te maken op SharePoint of op je computer? Vink ze dan "
+              "aan onder <b>Clean up</b>, onderaan het venster. Beelden en PDF's ruim je apart op: klik op "
+              "<b>Empty ticked image folders</b> of <b>Empty ticked PDF folders</b>. Een knop maakt alleen de "
+              "aangevinkte mappen van zijn eigen groep leeg. Bij elke map zie je hoeveel bestanden erin zitten "
+              "en hoeveel plaats ze innemen."),
+        ("table", [["Groep", "Map", "Wat zit erin?"],
+                   ["Images", code("4_Converted_Done"), "De originelen na het converteren."],
+                   ["Images", code("5_Uploaded"), "Het archief van de gezipte beelden. Het rapport telt de "
+                    "eerder opgeladen beelden daarna opnieuw vanaf nul."],
+                   ["Images", code(r"3_ZIP_uploads_STEP\DONE"), "Opgeladen zips met beelden."],
+                   ["Images", code(r"0_Supplier_Downloads\DONE"), "Alleen de beelden van de leverancier "
+                    "die al gebruikt zijn."],
+                   ["PDF", code(r"PDF\…\DONE"), "De DONE-mappen in elke taalmap onder PDF."],
+                   ["PDF", code(r"PDF\ZIP\DONE"), "Opgeladen zips met PDF's."],
+                   ["PDF", code(r"0_Supplier_Downloads\DONE"), "Alleen de PDF's van de leverancier die al "
+                    "gebruikt zijn."]], [18, 56, 96]),
+        ("warn", "Let op", "De tool vraagt eerst of je zeker bent. Alles in de aangevinkte mappen wordt "
+                           "definitief verwijderd, niet naar de prullenbak van je computer. De mappen zelf "
+                           "blijven. In een Teams-map houdt de prullenbak van SharePoint de bestanden nog "
+                           "een tijd bij."),
+
         ("h1", "7  Werken met de Excel-lijst"),
         ("p", "Alles wat de tool in stap 2 moet doen, staat in één Excel-bestand: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Klik op <b>Open list</b> om het te openen; bestaat het nog "
@@ -669,8 +695,13 @@ NL = {
             + code("Rename_list_result_<datum>.xlsx") + " ernaast. De afbeeldingen zijn wel geplaatst.",
             "<b>Opnieuw draaien mag.</b> Rijen die al gelukt zijn, worden overgeslagen (geel). Alleen wat "
             "mislukt was, wordt opnieuw geprobeerd.",
-            "<b>Leegmaken na een ronde:</b> selecteer de rijen onder de koprij en druk op Delete. Verwijder "
-            "de koprij en de tabbladen niet.",
+            "<b>Beelden die al geconverteerd of gezipt zijn</b> (in " + code("1_Converted_images") + " of "
+            + code("5_Uploaded") + ") en PDF's die al in " + code("DONE") + " staan, worden ook overgeslagen. "
+            "Wil je zo'n beeld toch vervangen, verwijder dan eerst de .jpg daar.",
+            "<b>Na een ronde:</b> sluit de lijst en klik op <b>Archive list</b>. Een kopie met de kolom "
+            "Result gaat naar " + code(r"0_Supplier_Downloads\Lists") + " (bv. "
+            + code("Rename_list_2026-10-22_1430.xlsx") + "), en de tabbladen Images en PDF zijn weer leeg, "
+            "met hun keuzelijsten. Zo zie je later nog welk leveranciersbestand bij welke SAP-code hoorde.",
         ]),
         ("table", [["Kleur in Result", "Betekenis"],
                    ["<font color='#2e7d32'><b>Groen</b></font>  OK", "Geplaatst. Tussen haakjes staat soms extra "
@@ -734,6 +765,7 @@ NL = {
             "Klik op <b>Open list</b> en ga naar het tabblad <b>PDF</b>.",
             "Vul per document een rij in (zie hieronder). Type en Language kies je uit een keuzelijst.",
             "Sla de lijst op en sluit hem in Excel.",
+            "Kies onder de knoppen <b>STEP upload</b> of <b>RPA transfer</b> (zie 'STEP of RPA' hieronder).",
             "Klik op <b>Download PDFs</b> (de tweede rij knoppen in stap 2).",
             "Klik op <b>Open PDF folder</b>: elk document staat in de map van zijn type en taal.",
         ]),
@@ -771,7 +803,38 @@ NL = {
             "Een datum die niet bestaat (30 februari) of een SAP-code met letters geeft een duidelijke melding "
             "in Result.",
             "Download PDFs verandert de kleur van stap 2 niet: die gaat over de afbeeldingen.",
+            "Elke taalmap krijgt een lege map " + code("DONE") + ", voor de documenten die je al hebt "
+            "opgeladen of verplaatst.",
         ]),
+        ("h2", "STEP of RPA"),
+        ("p", "Onder de PDF-knoppen kies je waarvoor de namen dienen. De tool onthoudt je keuze."),
+        ("table", [["Keuze", "Naam", "Wanneer?"],
+                   ["STEP upload", code("SDS_NLBX_14731396_2026-10-21.pdf"), "Je laadt de documenten zelf op "
+                    "in STEP."],
+                   ["RPA transfer", code("14731396.pdf"), "Je sleept de documenten naar de SharePoint-map van "
+                    "de robot. Type en taal staan al in de mapnaam."]], [30, 66, 74]),
+        ("bullets", [
+            "Bij RPA transfer krijgen ook de documenten die al met hun volledige STEP-naam in de PDF-map "
+            "staan, hun SAP-code als naam. Documenten in " + code("DONE") + " blijven zoals ze zijn.",
+            "Staat er al een document met die SAP-code in de map, dan wordt niets overschreven: de tool meldt "
+            "het in de berichten.",
+        ]),
+        ("h2", "PDF's zippen voor STEP"),
+        ("p", "Wil je de documenten met STEP-naam in één keer importeren in STEP, gebruik dan zips. Dit kan "
+              "alleen met <b>STEP upload</b>: bij RPA transfer is de knop grijs."),
+        ("steps", [
+            "Klik op <b>Make PDF zips</b>. De tool loopt de hele PDF-map af en steekt elk document met "
+            "STEP-naam dat nog niet in " + code("DONE") + " staat in zips van maximaal 400, in "
+            + code(r"PDF\ZIP") + ".",
+            "Elk gezipt document gaat naar de map " + code("DONE") + " ernaast, bv. "
+            + code(r"PDF\Safety Data Sheet\NL\DONE") + ". Een ouder bestand met dezelfde naam daar wordt "
+            "vervangen.",
+            "Laad de zips op in STEP.",
+            "Vink ze aan in stap 5 en klik op <b>Move ticked zips to DONE</b>: ze gaan naar "
+            + code(r"PDF\ZIP\DONE") + ".",
+        ]),
+        ("p", "Documenten zonder STEP-naam (bv. " + code("14731396.pdf") + ") gaan niet mee in de zip en "
+              "blijven staan; de berichten tonen welke."),
 
         ("h1", "10  Het rapport en de Asset Guidelines"),
         ("p", "Na stap 3 staat er een rapport " + code("SAP_code_report_<datum_tijd>.xlsx") + " in je "
@@ -879,7 +942,7 @@ EN = {
                    ["4  Make zip files", "The images are bundled into zip files of at most 400."],
                    ["5  After uploading", "Tick the zips you have uploaded to STEP. They move to "
                     + code("DONE") + "."]], [42, 128]),
-        ("img", "The Image Converter showing steps 1 to 3 and the messages at the bottom. Steps 4 and 5 are "
+        ("img", "The Image Converter showing steps 1 to 3 and the messages at the bottom. Steps 4, 5 and Clean up are "
                 "below them; scroll down with the mouse wheel or the scroll bar."),
         ("h2", "What do the colours mean?"),
         ("table", [["Step title", "Meaning"],
@@ -1036,7 +1099,8 @@ EN = {
             "Click <b>Download & rename</b>. Every image lands in " + code("2_Image_Downloads")
             + " under its SAP name. The <b>Result</b> column says per row what happened, and the title of "
             "step 2 turns green or orange.",
-            "Empty the list before the next round.",
+            "Round finished? Close the list and click <b>Archive list</b>: the tool keeps a copy with the "
+            "results in " + code(r"0_Supplier_Downloads\Lists") + " and empties the list for the next round.",
         ]),
         ("h2", "What the tool takes care of in step 2"),
         ("bullets", [
@@ -1092,6 +1156,27 @@ EN = {
               + code(r"3_ZIP_uploads_STEP\DONE") + ", so only zips that still need uploading remain. You may "
               "tick the parts of one round at different moments."),
 
+        ("h2", "Clean up"),
+        ("p", "The backup and DONE folders are never emptied by themselves, so they keep growing. Do you "
+              "decide they may be emptied, to free space on SharePoint or on your computer? Tick them under "
+              "<b>Clean up</b>, at the bottom of the window. Images and PDFs are cleaned up separately: click "
+              "<b>Empty ticked image folders</b> or <b>Empty ticked PDF folders</b>. A button only empties the "
+              "ticked folders of its own group. Every folder shows how many files it holds and how much space "
+              "they take."),
+        ("table", [["Group", "Folder", "What is in it?"],
+                   ["Images", code("4_Converted_Done"), "The originals after converting."],
+                   ["Images", code("5_Uploaded"), "The archive of zipped images. The report then counts the "
+                    "images uploaded earlier from zero again."],
+                   ["Images", code(r"3_ZIP_uploads_STEP\DONE"), "Uploaded image zips."],
+                   ["Images", code(r"0_Supplier_Downloads\DONE"), "Only the supplier images already used."],
+                   ["PDF", code(r"PDF\…\DONE"), "The DONE folders in every language folder under PDF."],
+                   ["PDF", code(r"PDF\ZIP\DONE"), "Uploaded PDF zips."],
+                   ["PDF", code(r"0_Supplier_Downloads\DONE"), "Only the supplier PDFs already used."]],
+         [18, 56, 96]),
+        ("warn", "Note", "The tool asks whether you are sure first. Everything in the ticked folders is deleted "
+                         "for good, not moved to the Recycle Bin of your computer. The folders themselves stay. "
+                         "In a Teams folder, SharePoint's recycle bin still keeps the files for a while."),
+
         ("h1", "7  Working with the Excel list"),
         ("p", "Everything the tool has to do in step 2 is in one Excel file: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Click <b>Open list</b> to open it; if it does not exist yet, "
@@ -1145,8 +1230,13 @@ EN = {
             + code("Rename_list_result_<date>.xlsx") + " next to it. The files were placed anyway.",
             "<b>Running again is fine.</b> Rows that already succeeded are skipped (yellow). Only what failed "
             "is tried again.",
-            "<b>Emptying after a round:</b> select the rows below the header row and press Delete. Do not "
-            "delete the header row or the sheets.",
+            "<b>Images already converted or zipped</b> (in " + code("1_Converted_images") + " or "
+            + code("5_Uploaded") + ") and PDFs already in " + code("DONE") + " are skipped too. To replace "
+            "such an image anyway, delete its .jpg there first.",
+            "<b>After a round:</b> close the list and click <b>Archive list</b>. A copy with the Result column "
+            "goes to " + code(r"0_Supplier_Downloads\Lists") + " (e.g. "
+            + code("Rename_list_2026-10-22_1430.xlsx") + "), and the Images and PDF sheets are empty again, "
+            "with their dropdowns. Later you can still see which supplier file belonged to which SAP code.",
         ]),
         ("table", [["Colour in Result", "Meaning"],
                    ["<font color='#2e7d32'><b>Green</b></font>  OK", "Placed. Sometimes with an explanation in "
@@ -1211,6 +1301,7 @@ EN = {
             "Click <b>Open list</b> and go to the <b>PDF</b> sheet.",
             "Fill in one row per document (see below). Pick Type and Language from a dropdown.",
             "Save the list and close it in Excel.",
+            "Below the buttons, choose <b>STEP upload</b> or <b>RPA transfer</b> (see 'STEP or RPA' below).",
             "Click <b>Download PDFs</b> (the second row of buttons in step 2).",
             "Click <b>Open PDF folder</b>: every document is in the folder of its type and language.",
         ]),
@@ -1248,7 +1339,38 @@ EN = {
             "A date that does not exist (30 February) or a SAP code with letters gives a clear message in "
             "Result.",
             "Download PDFs does not change the colour of step 2: that is about the images.",
+            "Every language folder gets an empty " + code("DONE") + " folder, for the documents you have "
+            "uploaded or moved.",
         ]),
+        ("h2", "STEP or RPA"),
+        ("p", "Below the PDF buttons you choose what the names are for. The tool remembers your choice."),
+        ("table", [["Choice", "Name", "When?"],
+                   ["STEP upload", code("SDS_NLBX_14731396_2026-10-21.pdf"), "You upload the documents to "
+                    "STEP yourself."],
+                   ["RPA transfer", code("14731396.pdf"), "You drag the documents to the SharePoint folder of "
+                    "the robot. Type and language are in the folder name already."]], [30, 66, 74]),
+        ("bullets", [
+            "With RPA transfer, documents already in the PDF folder with their full STEP name get their SAP "
+            "code as name too. Documents in " + code("DONE") + " stay as they are.",
+            "If a document with that SAP code is already in the folder, nothing is overwritten: the tool says "
+            "so in the messages.",
+        ]),
+        ("h2", "Zipping PDFs for STEP"),
+        ("p", "To import the documents with a STEP name into STEP in one go, use zips. This only works with "
+              "<b>STEP upload</b>: with RPA transfer the button is grey."),
+        ("steps", [
+            "Click <b>Make PDF zips</b>. The tool goes through the whole PDF folder and puts every document "
+            "with a STEP name that is not in " + code("DONE") + " yet into zips of at most 400, in "
+            + code(r"PDF\ZIP") + ".",
+            "Every zipped document moves to the " + code("DONE") + " folder next to it, e.g. "
+            + code(r"PDF\Safety Data Sheet\NL\DONE") + ". An older file with the same name there is "
+            "replaced.",
+            "Upload the zips to STEP.",
+            "Tick them in step 5 and click <b>Move ticked zips to DONE</b>: they move to "
+            + code(r"PDF\ZIP\DONE") + ".",
+        ]),
+        ("p", "Documents without a STEP name (e.g. " + code("14731396.pdf") + ") are not zipped and stay "
+              "where they are; the messages say which."),
 
         ("h1", "10  The report and the Asset Guidelines"),
         ("p", "After step 3 there is a report " + code("SAP_code_report_<date_time>.xlsx") + " in your "
@@ -1327,6 +1449,142 @@ EN = {
     ],
 }
 
+# ─────────────────────────────────────────────────────────────── Quick guide
+# One A4 page per language: the round in five steps and what to fill in in
+# Excel, for next to the keyboard. Everything else is in the manual.
+
+# The quick guide's text is a size smaller than the manual's, to fit one page.
+QUICK_SIZES = {"p": (9, 12.5), "cell": (8.5, 11), "cellb": (8.5, 11), "caption": (8.5, 11)}
+
+
+def build_quick(path, Q):
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
+                            topMargin=19 * mm, bottomMargin=16 * mm, title=Q["doc_title"],
+                            author="Lyreco Benelux - Product Content", subject=Q["doc_title"])
+    saved = {name: (S[name].fontSize, S[name].leading, S[name].spaceAfter) for name in QUICK_SIZES}
+    try:
+        for name, (size, leading) in QUICK_SIZES.items():
+            S[name].fontSize, S[name].leading = size, leading
+        S["p"].spaceAfter = 3
+        story = [p(Q["doc_title"], "qtitle"), Spacer(1, 1), p(Q["subtitle"], "caption"), Spacer(1, 3)]
+        story += keep_headings([Heading(b[1], "qh", 0) if b[0] == "h" else flowable(b)
+                                for b in Q["body"]])
+        doc.build(story, onFirstPage=page_frame(Q["footer"]), onLaterPages=page_frame(Q["footer"]))
+    finally:
+        for name, (size, leading, after) in saved.items():
+            S[name].fontSize, S[name].leading, S[name].spaceAfter = size, leading, after
+    if doc.page != 1:
+        print(f"WARNING: {path.name} is {doc.page} pages; shorten it to one")
+
+
+S["qtitle"] = ParagraphStyle("qtitle", fontName="Segoe-Bold", fontSize=18, leading=22, textColor=BLUE)
+S["qh"] = ParagraphStyle("qh", fontName="Segoe-Bold", fontSize=11, leading=14, textColor=BLUE,
+                         spaceBefore=6, spaceAfter=3)
+
+QUICK_SHEET = [
+    ["SAP Code", "PG ID", "Image number", "Source", "Result"],
+    ["20570139", "PG_23029680", "0", xcode(FRISTADS + "front_01.psd"), "OK"],
+    ["20570139", "PG_23029680", "1", xcode(FRISTADS + "back_01.psd"), "OK"],
+    ["20570128", "PG_23029680", "", "", "OK (from 20570139, PG_23029680; …)"],
+    ["7304303", "", "0", xcode("24-185_d0.jpg"), "OK"],
+]
+QUICK_W = [17, 22, 17, 62, 45]
+
+QUICK_NL = {
+    "doc_title": "Snelstart Image Converter for STEP",
+    "subtitle": f"Versie {V} · Eén ronde op één pagina. Alle details staan in de handleiding.",
+    "footer": f"Lyreco Benelux · Product Content · Snelstart Image Converter for STEP {V}",
+    "body": [
+        ("h", "Eén ronde in 5 stappen"),
+        ("table", [["Stap", "Wat doe je?"],
+                   ["1  Choose your folder", "<b>Browse…</b> en kies je persoonsmap. Eenmalig: de tool onthoudt hem."],
+                   ["2  Download & rename", "<b>Open list</b> → vul het tabblad <b>Images</b> in (zie hieronder) → "
+                    "<b>opslaan en Excel sluiten</b> → <b>Download & rename</b>. De beelden komen met hun SAP-naam "
+                    "in " + code("2_Image_Downloads") + "."],
+                   ["3  Convert images", "<b>Convert images</b>: .jpg met witte achtergrond, maximaal 3000 px, in "
+                    + code("1_Converted_images") + ". <b>Open report</b>: wat ontbreekt of niet aan de "
+                    "Asset Guidelines voldoet."],
+                   ["4  Make zip files", "<b>Make zip files</b> → <b>Open zip folder</b> → laad de zips op in STEP."],
+                   ["5  After uploading", "Vink de opgeladen zips aan → <b>Move ticked zips to DONE</b>."]],
+         [40, 130]),
+        ("h", "De Excel-lijst: tabblad Images"),
+        ("bullets", [
+            "Plak <b>SAP Code</b> en <b>PG ID</b> uit STEP in kolom A en B (<b>Ctrl+Shift+V</b>, plakken als waarden).",
+            "<b>Image number</b>: " + code("0") + " = hoofdbeeld (" + code("20570139") + "), " + code("1") + " = "
+            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name mag leeg blijven.",
+            "<b>Source</b>: een link of de naam van een bestand in " + code("0_Supplier_Downloads") + ".",
+            "<b>Varianten</b>: vul de beelden in voor één SAP-code van de PG ID en zet de andere SAP-codes "
+            "eronder met <b>Source leeg</b>. Ze krijgen dezelfde beelden onder hun eigen naam.",
+        ]),
+        ("sheet", QUICK_SHEET, QUICK_W, None, ["ok", "ok", "ok", "ok"]),
+        ("h", "Documenten: tabblad PDF"),
+        ("p", "Per document: SAP Code, PG ID, <b>Type</b> en <b>Language</b> (keuzelijst), Year, Month, Day en "
+              "URL → opslaan en sluiten → <b>Download PDFs</b>. Resultaat: " + code("TS_NLBX_20570139_2026-10-21.pdf") + " in "
+              + code(r"PDF\Technical Sheet\NL") + ". Meerdere talen: één blok per taal, met de varianten "
+              "onder de rij met de URL."),
+        ("h", "Kleuren en meldingen"),
+        ("table", [["Wat zie je?", "Wat betekent het / wat doe je?"],
+                   ["Kleuren", "Titel groen = gelukt, oranje 84/87 = deels gelukt. Result groen = OK, geel = "
+                    "overgeslagen (bestaat al), rood = mislukt, met de reden."],
+                   ["Rename_list.xlsx is open in Excel", "Opslaan, Excel sluiten en opnieuw klikken."],
+                   ["HTTP 403 · Failed: not an image", "Bestand met je browser downloaden, in "
+                    "0_Supplier_Downloads zetten en de bestandsnaam als Source gebruiken."],
+                   ["no Source, and no row of PG_… has one", "Vul de beelden in voor één SAP-code van die PG ID."],
+                   ["Opnieuw draaien? Volgende ronde?", "Mag altijd: wat al gelukt is, wordt overgeslagen. Na een "
+                    "ronde: lijst sluiten → <b>Archive list</b>."]],
+         [58, 112]),
+    ],
+}
+
+QUICK_EN = {
+    "doc_title": "Quick guide Image Converter for STEP",
+    "subtitle": f"Version {V} · One round on one page. All details are in the user manual.",
+    "footer": f"Lyreco Benelux · Product Content · Quick guide Image Converter for STEP {V}",
+    "body": [
+        ("h", "One round in 5 steps"),
+        ("table", [["Step", "What to do"],
+                   ["1  Choose your folder", "<b>Browse…</b> and pick your person folder. Once: the tool remembers it."],
+                   ["2  Download & rename", "<b>Open list</b> → fill in the <b>Images</b> sheet (see below) → "
+                    "<b>save and close Excel</b> → <b>Download & rename</b>. The images land in "
+                    + code("2_Image_Downloads") + " under their SAP name."],
+                   ["3  Convert images", "<b>Convert images</b>: .jpg with a white background, at most 3000 px, in "
+                    + code("1_Converted_images") + ". <b>Open report</b>: what is missing or breaks the Asset "
+                    "Guidelines."],
+                   ["4  Make zip files", "<b>Make zip files</b> → <b>Open zip folder</b> → upload the zips to STEP."],
+                   ["5  After uploading", "Tick the uploaded zips → <b>Move ticked zips to DONE</b>."]],
+         [40, 130]),
+        ("h", "The Excel list: Images sheet"),
+        ("bullets", [
+            "Paste <b>SAP Code</b> and <b>PG ID</b> from STEP into columns A and B (<b>Ctrl+Shift+V</b>, paste "
+            "values).",
+            "<b>Image number</b>: " + code("0") + " = main image (" + code("20570139") + "), " + code("1") + " = "
+            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name can stay empty.",
+            "<b>Source</b>: a link or the name of a file in " + code("0_Supplier_Downloads") + ".",
+            "<b>Variants</b>: fill in the images for one SAP code of the PG ID and put the other SAP codes "
+            "below with <b>Source empty</b>. They get the same images under their own name.",
+        ]),
+        ("sheet", QUICK_SHEET, QUICK_W, None, ["ok", "ok", "ok", "ok"]),
+        ("h", "Documents: PDF sheet"),
+        ("p", "Per document: SAP Code, PG ID, <b>Type</b> and <b>Language</b> (dropdown), Year, Month, Day and "
+              "URL → save and close → <b>Download PDFs</b>. Result: " + code("TS_NLBX_20570139_2026-10-21.pdf") + " in "
+              + code(r"PDF\Technical Sheet\NL") + ". Several languages: one block per language, with the "
+              "variants below the row with the URL."),
+        ("h", "Colours and messages"),
+        ("table", [["What you see", "What it means / what to do"],
+                   ["Colours", "Title green = done, orange 84/87 = partly done. Result green = OK, yellow = "
+                    "skipped (already there), red = failed, with the reason."],
+                   ["Rename_list.xlsx is open in Excel", "Save, close Excel and click again."],
+                   ["HTTP 403 · Failed: not an image", "Download the file with your browser, put it in "
+                    "0_Supplier_Downloads and use the file name as Source."],
+                   ["no Source, and no row of PG_… has one", "Fill in the images for one SAP code of that PG ID."],
+                   ["Run again? Next round?", "Always fine: what already succeeded is skipped. After a round: "
+                    "close the list → <b>Archive list</b>."]],
+         [58, 112]),
+    ],
+}
+
 build(OUT / "Handleiding_Image_Converter_for_STEP_NL.pdf", NL)
 build(OUT / "Manual_Image_Converter_for_STEP_EN.pdf", EN)
-print(f"Manual {V} written to {OUT}")
+build_quick(OUT / "Snelstart_Image_Converter_for_STEP_NL.pdf", QUICK_NL)
+build_quick(OUT / "Quick_guide_Image_Converter_for_STEP_EN.pdf", QUICK_EN)
+print(f"Manual and quick guide {V} written to {OUT}")

@@ -27,6 +27,13 @@ person's PDF folder has that structure already. A download that
 is not a PDF (an HTML error page, an image) is not placed, and nothing there
 is overwritten. As with images, a URL on several rows is downloaded once and
 supplier files whose rows all succeeded move to 0_Supplier_Downloads/DONE/.
+
+For the RPA way of working the files are not uploaded to STEP by hand but
+dragged to a SharePoint folder, where a robot wants only the SAP code:
+PDF/Safety Data Sheet/NL/14731396.pdf. With rpa=True the documents get that
+name, and full STEP names already in the PDF folder are renamed to it too, as
+Rename-PdfToSapCode.ps1 did. Either way every language folder gets an empty
+DONE folder, for the files once they are uploaded or transferred.
 """
 
 import datetime
@@ -37,10 +44,14 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+import folders as fl
 import supplier_files as sf
 from image_convert import unique_target
 
 SAP_PATTERN = re.compile(r"^\d+$")
+# A full STEP name, TYPE_LANG_SAP_YYYY-MM-DD.pdf; group 1 is the SAP code.
+# The same pattern as Rename-PdfToSapCode.ps1.
+STEP_NAME = re.compile(r"^[^_]+_[^_]+_(\d+)_\d{4}-\d{2}-\d{2}\.pdf$", re.IGNORECASE)
 
 
 def _number(value):
@@ -105,9 +116,77 @@ def existing_name(directory, name):
     return next((p for p in directory.iterdir() if p.is_file() and p.name.lower() == wanted), None)
 
 
-def prepare_pdfs(folders, log=print):
-    """Processes the PDF sheet. Returns a stats dict, or None when the list
-    or its PDF sheet is missing or empty."""
+def language_folders(folders):
+    """The lowest folders under PDF/ (the EN, FR and NL folders), leaving out
+    the DONE folders themselves and PDF/ZIP, which holds zips, not documents."""
+    if not folders.pdfs.is_dir():
+        return []
+    found = []
+    for d in folders.pdfs.rglob("*"):
+        parts = d.relative_to(folders.pdfs).parts
+        if not d.is_dir() or fl.PDFS_DONE in parts or parts[0] == fl.PDF_ZIPS:
+            continue
+        if not any(c.is_dir() and c.name != fl.PDFS_DONE for c in d.iterdir()):
+            found.append(d)
+    return found
+
+
+def make_done_folders(folders, log=print):
+    """An empty DONE folder in every language folder that has none yet."""
+    made = 0
+    for d in language_folders(folders):
+        done = d / fl.PDFS_DONE
+        if not done.is_dir():
+            done.mkdir()
+            made += 1
+    if made:
+        log(f"{made} DONE folder(s) made in the {folders.pdfs.name} folder")
+
+
+def rename_to_sap(folders, log=print):
+    """Renames every PDF with a full STEP name in a language folder to its SAP
+    code, in the same folder. Files in DONE stay as they are, and nothing is
+    overwritten. Returns the number renamed."""
+    renamed = 0
+    for d in language_folders(folders):
+        for pdf in d.iterdir():
+            match = STEP_NAME.match(pdf.name)
+            if not pdf.is_file() or not match:
+                continue
+            new_name = f"{match.group(1)}.pdf"
+            where = d.relative_to(folders.pdfs.parent)
+            if existing_name(d, new_name) is not None:
+                log(f"NOTE: {pdf.name} not renamed, {new_name} is already in {where}")
+                continue
+            try:
+                pdf.rename(d / new_name)
+            except OSError as e:
+                log(f"ERROR renaming {pdf.name}: {e}")
+                continue
+            renamed += 1
+            log(f"Renamed: {where}\\{pdf.name} -> {new_name}")
+    return renamed
+
+
+def prepare_pdfs(folders, rpa=False, log=print):
+    """Processes the PDF sheet, naming the files for STEP or, with rpa=True,
+    by SAP code only. Returns a stats dict, or None when there was nothing to
+    do (the list or its PDF sheet is missing or empty, and nothing renamed)."""
+    renamed = rename_to_sap(folders, log) if rpa else 0
+    try:
+        stats = _place_pdfs(folders, rpa, log)
+    finally:
+        make_done_folders(folders, log)
+    if stats is None and renamed:
+        stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None}
+    if stats is not None:
+        stats["renamed"] = renamed
+        if renamed:
+            log(f"  {renamed} PDF(s) already in the folder renamed to their SAP code")
+    return stats
+
+
+def _place_pdfs(folders, rpa, log):
     path = sf.list_path(folders)
     if not path.exists():
         sf.make_template(folders)
@@ -154,7 +233,7 @@ def prepare_pdfs(folders, log=print):
     stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None}
     results = {}                 # row number -> [(kind, text, file name)]
     downloaded = {}              # url -> (temp file, error)
-    placed = {}                  # lower-case name -> source that placed it this round
+    placed = {}                  # lower-case target path -> source that placed it this round
     rows_per_local = {}          # local file -> list of kinds of its rows
     # Local temp folder, not the synced person folder: see supplier_files.
     temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_pdf_"))
@@ -188,20 +267,33 @@ def prepare_pdfs(folders, log=print):
                 log(f"ERROR {label}: no URL for {name}")
                 continue
 
-            if name.lower() in placed:
-                if placed[name.lower()] == source:
+            target_dir = sf.pdf_folder(folders.pdfs, *name.split("_")[:2])
+            if rpa:
+                # Same folder, SAP code only: the robot on SharePoint reads
+                # nothing else. Type and language are in the folder already.
+                name = f"{sf._text(sap)}.pdf"
+            key = str(target_dir / name).lower()
+            if key in placed:
+                if placed[key] == source:
                     record(number, name, "skipped", "Skipped: repeated row")
                     log(f"DUPLICATE {label}: {name} is already on an earlier row")
                 else:
-                    record(number, name, "failed", f"Failed: {name} already comes from {placed[name.lower()]}")
-                    log(f"ERROR {label}: {name} is also given to {placed[name.lower()]}")
+                    record(number, name, "failed", f"Failed: {name} already comes from {placed[key]}")
+                    log(f"ERROR {label}: {name} is also given to {placed[key]}")
                 continue
-            target_dir = sf.pdf_folder(folders.pdfs, *name.split("_")[:2])
             where = target_dir.relative_to(folders.pdfs.parent)   # PDF\Safety Data Sheet\NL
             existing = existing_name(target_dir, name)
             if existing is not None:
                 record(number, name, "skipped", f"Skipped: {existing.name} already exists")
                 log(f"NOTE {label}: {existing.name} is already in {where}, not overwritten")
+                continue
+            # Zipped or transferred in an earlier round, if the list was not
+            # emptied: it would otherwise be downloaded and zipped again.
+            done = existing_name(target_dir / fl.PDFS_DONE, name)
+            if done is not None:
+                record(number, name, "skipped", f"Skipped: already in {where}\\{fl.PDFS_DONE}")
+                log(f"NOTE {label}: {done.name} is already in {where}\\{fl.PDFS_DONE}, "
+                    "not downloaded again")
                 continue
 
             local = None
@@ -238,7 +330,7 @@ def prepare_pdfs(folders, log=print):
                 record(number, name, "failed", f"Failed: {e}", local)
                 log(f"ERROR {label}: cannot write {name}: {e}")
                 continue
-            placed[name.lower()] = source
+            placed[key] = source
             record(number, name, "ok",
                    f"OK ({where}" + (f"; from {filled_down}, {pg})" if filled_down else ")"), local)
             short = source if len(source) <= 60 else "…" + source[-59:]

@@ -7,6 +7,7 @@ NextGen Datacleaning/Studenten):
     <First name Last name>/Assets_downloads/Images/
         0_Supplier_Downloads/    supplier files + Rename_list.xlsx
             DONE/                supplier files already renamed (made when needed)
+            Lists/               archived lists of earlier rounds (made when needed)
         2_Image_Downloads/       downloaded images go here, with SAP names
         1_Converted_images/      converted .jpg files, current round
         3_ZIP_uploads_STEP/      zip files ready for STEP
@@ -15,6 +16,10 @@ NextGen Datacleaning/Studenten):
         5_Uploaded/              archive of everything already zipped
     <First name Last name>/Assets_downloads/PDF/
                                  renamed supplier PDFs (made when needed)
+        <type>/<EN|FR|NL>/       the documents of one type and language
+            DONE/                documents already zipped, uploaded or transferred
+        ZIP/                     zip files of STEP-named PDFs (made when needed)
+            DONE/                zip files already uploaded
 
 People will pick either their person folder or the Images folder itself, so
 find_images_dir() accepts both instead of making them guess which one.
@@ -24,6 +29,7 @@ from pathlib import Path
 
 SUPPLIER = "0_Supplier_Downloads"
 SUPPLIER_DONE = "DONE"
+LISTS = "Lists"
 DOWNLOADS = "2_Image_Downloads"
 CONVERTED = "1_Converted_images"
 ZIPS = "3_ZIP_uploads_STEP"
@@ -31,6 +37,9 @@ ZIPS_DONE = "DONE"
 CONVERTED_DONE = "4_Converted_Done"
 UPLOADED = "5_Uploaded"
 PDFS = "PDF"            # next to the Images folder, not inside it
+PDFS_DONE = "DONE"      # in every language folder under PDF
+PDF_ZIPS = "ZIP"        # in PDF, next to the type folders
+PDF_ZIPS_DONE = "DONE"
 VARIANTS_FILE = "variants_pending.json"
 
 
@@ -41,6 +50,7 @@ class Folders:
         self.images = Path(images_dir)
         self.supplier = self.images / SUPPLIER
         self.supplier_done = self.supplier / SUPPLIER_DONE
+        self.lists = self.supplier / LISTS
         self.downloads = self.images / DOWNLOADS
         self.converted = self.images / CONVERTED
         self.zips = self.images / ZIPS
@@ -48,6 +58,8 @@ class Folders:
         self.converted_done = self.images / CONVERTED_DONE
         self.uploaded = self.images / UPLOADED
         self.pdfs = self.images.parent / PDFS
+        self.pdf_zips = self.pdfs / PDF_ZIPS
+        self.pdf_zips_done = self.pdf_zips / PDF_ZIPS_DONE
         # Variants that get their picture after the next conversion.
         self.variants_file = self.supplier / VARIANTS_FILE
 

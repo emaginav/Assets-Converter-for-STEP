@@ -41,8 +41,14 @@ download function, as the old Supplier downloader macro did: some sites'
 bot protection refuses Python but not Windows.
 
 Nothing in 2_Image_Downloads/ is overwritten: a SAP name that is already
-there, with any image extension, is skipped. Supplier files whose rows all
-succeeded move to 0_Supplier_Downloads/DONE/ afterwards.
+there, with any image extension, is skipped. So is one already converted
+(1_Converted_images/) or zipped (5_Uploaded/): a list that was not emptied
+after its round would otherwise download, convert and zip it all again.
+Supplier files whose rows all succeeded move to 0_Supplier_Downloads/DONE/
+afterwards.
+
+archive_list() ends a round: a copy of the filled-in list, Result column
+and all, goes to 0_Supplier_Downloads/Lists/ and the list is emptied.
 """
 
 import re
@@ -316,7 +322,12 @@ def _add_howto_sheet(wb):
         "Result:    filled in by the tool. Leave it empty.",
         "",
         "Afterwards, supplier files that were placed for every row move to "
-        "0_Supplier_Downloads\\DONE. Empty the list before the next round.",
+        "0_Supplier_Downloads\\DONE.",
+        "",
+        "WHEN THE ROUND IS FINISHED: close this list and click 'Archive list' in the app. "
+        "A copy with the results goes to 0_Supplier_Downloads\\Lists and the list is empty "
+        "again for the next round. Images already converted or zipped are skipped if their "
+        "rows stay in the list.",
     ]:
         how.append([line])
 
@@ -384,6 +395,66 @@ def make_template(folders):
     _add_howto_sheet(wb)
     wb.save(path)
     return path
+
+
+def list_rows(folders):
+    """(rows on the Images sheet, rows on the PDF sheet) of the list; (0, 0)
+    when there is none. Raises ListInUse when it is open in Excel."""
+    path = list_path(folders)
+    if not path.exists():
+        return 0, 0
+    try:
+        wb = load_workbook(path, read_only=True, data_only=True)
+    except PermissionError:
+        raise ListInUse(f"{LIST_NAME} is open in Excel.\n\n"
+                        "Save it, close it in Excel and try again.") from None
+    try:
+        images = len(read_rows(images_sheet(wb), HEADERS[:5]))
+        pdfs = len(read_rows(wb[PDF_SHEET], PDF_HEADERS[:8])) if PDF_SHEET in wb.sheetnames else 0
+        return images, pdfs
+    finally:
+        wb.close()
+
+
+def archive_list(folders, log=print):
+    """Saves a copy of the list in 0_Supplier_Downloads/Lists, named after
+    the date and time, and empties its Images and PDF sheets. Returns the
+    copy, or None when the list is missing or empty. Raises ListInUse when
+    it is open in Excel; nothing has changed then.
+
+    The sheets are made again from scratch rather than cleared cell by cell:
+    the PDF sheet has the DOC name formula and the dropdowns on 500 rows,
+    and Result colours, which an emptied sheet would keep."""
+    path = list_path(folders)
+    if sum(list_rows(folders)) == 0:
+        log(f"{LIST_NAME} is already empty - nothing to archive.")
+        return None
+    folders.lists.mkdir(parents=True, exist_ok=True)
+    copy = unique_target(folders.lists, f"{path.stem}_{time.strftime('%Y-%m-%d_%H%M')}.xlsx")
+    try:
+        wb = load_workbook(path)
+        shutil.copy2(path, copy)
+    except PermissionError:
+        raise ListInUse(f"{LIST_NAME} is open in Excel.\n\n"
+                        "Save it, close it in Excel and click 'Archive list' again. "
+                        "Nothing has been changed.") from None
+    for name in (IMAGES_SHEET, OLD_IMAGES_SHEET, PDF_SHEET, HOWTO_SHEET):
+        if name in wb.sheetnames:
+            del wb[name]
+    images = wb.create_sheet(IMAGES_SHEET, 0)
+    _add_images_sheet(wb, images)
+    _add_pdf_sheet(wb, 1)
+    _add_howto_sheet(wb)
+    wb.active = 0
+    try:
+        wb.save(path)
+    except PermissionError:
+        copy.unlink(missing_ok=True)
+        raise ListInUse(f"{LIST_NAME} was opened in Excel in the meantime.\n\n"
+                        "Close it and click 'Archive list' again. Nothing has been changed.") from None
+    log(f"Archived: {folders.supplier.name}\\{folders.lists.name}\\{copy.name}")
+    log(f"{LIST_NAME} is empty again, ready for the next round")
+    return copy
 
 
 def _text(value):
@@ -726,6 +797,14 @@ def prepare(folders, log=print):
     # usually synced to Teams, where half downloads would be uploaded too and
     # the folder comes back read-only, so it could not be removed afterwards.
     temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_"))
+    # Names converted (1_Converted_images) or zipped (5_Uploaded) in an earlier
+    # run, read once: 5_Uploaded holds thousands of files after a few months.
+    done_before = {}
+    for directory in (folders.converted, folders.uploaded):
+        if directory.is_dir():
+            for p in directory.iterdir():
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
+                    done_before.setdefault(p.stem.lower(), p)
 
     def record(number, name, kind, text, local=None):
         results.setdefault(number, []).append((kind, text, name))
@@ -770,6 +849,13 @@ def prepare(folders, log=print):
             if existing is not None:
                 record(number, stem, "skipped", f"Skipped: {existing.name} already exists")
                 log(f"NOTE {label}: {existing.name} is already in {folders.downloads.name}, not overwritten")
+                continue
+            earlier = done_before.get(stem.lower())
+            if earlier is not None:
+                where = earlier.parent.name
+                record(number, stem, "skipped", f"Skipped: already in {where}")
+                log(f"NOTE {label}: {earlier.name} is already in {where}, not downloaded again "
+                    "(to replace it, delete it there first)")
                 continue
 
             local = None
