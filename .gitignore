@@ -6,6 +6,5 @@ __pycache__/
 dist/
 build/
 
-# Manual PDFs, built into manual/ by make_manual.bat and copied to Teams by hand
-manual/*.pdf
+# Old output folder of make_manual.bat; the PDFs now land in manual/ and are committed
 manual/output/

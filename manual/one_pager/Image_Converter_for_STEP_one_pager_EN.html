@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Converter for STEP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<style>
+/* One A4 page. Lyreco blue masthead with the green strip,
+   then two columns. Colours from lyreco_theme.py. */
+:root {
+  --page: #dfe3ea;
+  --sheet: #ffffff;
+  --ink: #2a3a4e;
+  --muted: #4a6280;
+  --brand: #2d2e87;
+  --brand-deep: #1e1f5e;
+  --brand-soft: #eaeaf3;
+  --strip: #9ac31c;
+  --line: #e0e8f0;
+  --good: #2e7d32;
+  --code-bg: #f1f2f8;
+  --font: "Jost", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: Consolas, Menlo, "Courier New", monospace;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page); color: var(--ink); font-family: var(--font);
+  font-size: 9.2pt; line-height: 1.42;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.sheet {
+  width: 210mm; height: 297mm; margin: 10mm auto; background: var(--sheet);
+  display: flex; flex-direction: column; overflow: hidden;
+  page-break-after: always; break-after: page;
+}
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+@media print {
+  body { background: var(--sheet); }
+  .sheet { margin: 0; }
+}
+
+/* Masthead */
+.mast {
+  background: var(--brand-deep); color: #fff; padding: 9mm 14mm 7mm;
+  border-bottom: 2.2mm solid var(--strip);
+}
+.eyebrow { font-size: 8pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .8; margin: 0 0 2mm; }
+.mast h1 { font-size: 27pt; font-weight: 700; line-height: 1.05; margin: 0 0 3mm; }
+.lead { font-size: 10.6pt; line-height: 1.4; margin: 0; max-width: 165mm; opacity: .95; }
+
+/* Replaces */
+.replaces {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1.6mm 2.4mm;
+  padding: 3.2mm 14mm; background: var(--brand-soft); font-size: 8.8pt;
+}
+.replaces strong { color: var(--brand); font-weight: 600; margin-right: 1mm; }
+.tag {
+  font-family: var(--mono); font-size: 8pt; padding: .5mm 1.6mm; border-radius: 1mm;
+  background: #fff; border: 1px solid var(--line); color: var(--muted);
+  text-decoration: line-through;
+}
+.arrow { color: var(--brand); font-weight: 700; }
+.now { font-weight: 600; color: var(--brand); }
+
+/* Body */
+.body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+.col { padding: 6mm 9mm 5mm 14mm; display: flex; flex-direction: column; gap: 5.5mm; min-width: 0; }
+.col + .col { padding: 6mm 14mm 5mm 9mm; border-left: 1px solid var(--line); }
+h2 {
+  font-size: 8.4pt; font-weight: 600; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--brand); margin: 0 0 3mm; display: flex; align-items: center; gap: 2.5mm;
+}
+h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); padding: 0 1.2mm; border-radius: .8mm; }
+.small { font-size: 8.8pt; color: var(--muted); margin-top: 2.5mm; }
+
+/* Steps: a real sequence */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.4mm; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 7mm 1fr; gap: 3mm; }
+.steps li::before {
+  counter-increment: s; content: counter(s);
+  width: 7mm; height: 7mm; border-radius: 50%; background: var(--brand); color: #fff;
+  font-weight: 600; font-size: 9.5pt; line-height: 7mm; text-align: center;
+}
+.steps b { display: block; font-weight: 600; font-size: 9.8pt; }
+.steps span { color: var(--muted); }
+.steps b.inline, .docs b.inline { display: inline; font-size: inherit; color: var(--ink); }
+.docs { display: grid; gap: 1.2mm; }
+.docs b { color: var(--brand); font-weight: 600; }
+
+/* Formats */
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 1.6mm; }
+.chip {
+  font-family: var(--mono); font-size: 8.2pt; padding: .7mm 1.9mm; border-radius: 1mm;
+  border: 1px solid var(--line); background: #fff;
+}
+.chip.out { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+/* Variants */
+.variants { background: var(--brand-soft); border-left: 1.6mm solid var(--strip); border-radius: 1.5mm; padding: 4.5mm 5.5mm; }
+.variants h2::after { background: #c9cae2; }
+.compare {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 1.1mm 4mm; margin: 1.5mm 0 3mm;
+  font-variant-numeric: tabular-nums;
+}
+.caption { font-size: 7.6pt; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 3mm; }
+.compare .h { font-size: 7.6pt; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.compare .n { text-align: right; }
+.compare .was { color: var(--muted); text-decoration: line-through; }
+.compare .is { color: var(--brand); font-weight: 700; }
+.compare .rule { grid-column: 1 / -1; height: 1px; background: #c9cae2; }
+.vlist { margin: 0; padding-left: 4.5mm; display: grid; gap: 1.2mm; }
+
+/* Checks */
+.checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm 4mm; }
+.checks li { display: grid; grid-template-columns: 4mm 1fr; }
+.checks li::before { content: "✓"; color: var(--good); font-weight: 700; }
+
+/* Safety */
+.safe { display: grid; gap: 1.6mm; }
+.safe div { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; }
+.safe b { color: var(--brand); font-weight: 600; }
+
+/* Footer */
+.foot {
+  display: flex; justify-content: space-between; gap: 6mm; padding: 4mm 14mm;
+  border-top: 1px solid var(--line); font-size: 8.4pt; color: var(--muted);
+}
+.foot b { color: var(--brand); font-weight: 600; }
+.foot span:last-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<article class="sheet" lang="en">
+  <header class="mast">
+    <p class="eyebrow">Lyreco Benelux · Product Content · Version 1.8</p>
+    <h1>Image Converter for STEP</h1>
+    <p class="lead">From supplier file to STEP upload with a few clicks. One Windows program downloads and renames supplier images and documents, converts them to the Lyreco standard, checks them against the Asset Guidelines and packs them for upload.</p>
+  </header>
+
+  <div class="replaces">
+    <span class="now">One program with buttons. No Python, no terminal, no macros.</span>
+  </div>
+
+  <div class="body">
+    <div class="col">
+      <section>
+        <h2>One round in five steps</h2>
+        <ol class="steps">
+          <li><div><b>Choose your folder</b><span>Pick your person folder once. The tool remembers it and shows how many images wait at each stage.</span></div></li>
+          <li><div><b>Download &amp; rename</b><span>Fill in one Excel list with SAP code, PG ID, image number and a link or file. Images get their SAP name (<code>14731396_d1</code>); documents get their STEP name and folder. After the round, <b class="inline">Archive list</b> keeps a copy and empties the list.</span></div></li>
+          <li><div><b>Convert images</b><span>Every image becomes a white-background JPG, with an Excel report of what is missing.</span></div></li>
+          <li><div><b>Make zip files</b><span>Bundles of at most 400 images, ready to upload to STEP. PDFs get zips of their own.</span></div></li>
+          <li><div><b>After uploading</b><span>Tick the uploaded zips and move them to DONE, so only open work remains.</span></div></li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Every common format in, one standard out</h2>
+        <div class="flow">
+          <span class="chip">.png</span><span class="chip">.webp</span><span class="chip">.avif</span><span class="chip">.tif</span><span class="chip">.gif</span><span class="chip">.bmp</span><span class="chip">.heic</span><span class="chip">.psd</span><span class="chip">.jpg</span>
+          <span class="arrow">→</span><span class="chip out">.jpg · RGB · white</span>
+        </div>
+        <p class="small">Transparent backgrounds become white.</p>
+      </section>
+
+
+
+      <section>
+        <h2>Documents: STEP or RPA</h2>
+        <div class="docs">
+          <p><b>STEP upload:</b> <code>SDS_NLBX_14731396_…pdf</code>, bundled by <b class="inline">Make PDF zips</b> into zips of max 400.</p>
+          <p><b>RPA transfer:</b> <code>14731396.pdf</code>, to drag to the robot's SharePoint folder.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Safe by design</h2>
+        <div class="safe">
+          <div><b>Your folder only</b>It never touches anyone else's files.</div>
+          <div><b>Nothing twice</b>What already exists or was uploaded is skipped.</div>
+          <div><b>Always a backup</b>Originals are kept until you clear them with Clean up.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="variants">
+        <h2>Product families: fill in once</h2>
+        <p>For a PG ID with several SAP codes, fill in the images for one SAP code only. The other variants get the same images and documents under their own SAP code.</p>
+        <p class="caption">Example: 30 sizes × 3 images</p>
+        <div class="compare">
+          <span class="h"></span><span class="h n">By hand</span><span class="h n">With the tool</span>
+          <span class="rule"></span>
+          <span>Rows in the list</span><span class="n was">90</span><span class="n is">32</span>
+          <span>Downloads</span><span class="n was">90</span><span class="n is">3</span>
+          <span>Conversions</span><span class="n was">90</span><span class="n is">3</span>
+          <span>Files named by hand</span><span class="n was">90</span><span class="n is">0</span>
+        </div>
+        <ul class="vlist">
+          <li>SAP Code and PG ID are pasted straight from STEP.</li>
+          <li>Works like a fill down in Excel: one block per language gives each variant one NL, one FR and one EN document.</li>
+          <li>Saves disk space: for example, 30 variants of a 45 MB Photoshop file used to take 1.3 GB.</li>
+          <li>The Result column shows where every copy comes from.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Quality checked on every image</h2>
+        <ul class="checks">
+          <li>1500 to 3000 px, longest side</li>
+          <li>At least 300 dpi</li>
+          <li>Product fills at least 90%</li>
+          <li>A real JPEG</li>
+          <li>Name like <code>123456_d1.jpg</code></li>
+          <li>Missing images per SAP code</li>
+        </ul>
+        <p class="small">Checked against the Lyreco Asset Guidelines. These are notes for information: nothing is held back. They are listed in the report's Warnings sheet.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span><b>One .exe file.</b> No installation, no Python needed. Manual and quick guide in Dutch and English.</span>
+    <span>Lyreco Benelux · Product Content</span>
+  </footer>
+</article>
+
+</body>
+</html>
