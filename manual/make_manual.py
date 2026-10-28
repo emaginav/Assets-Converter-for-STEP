@@ -9,8 +9,9 @@ Without a folder the PDFs land in manual\ itself, next to this script. They
 are never written to the users' Teams folder directly: the maintainer reads
 them through first and copies them to ___TOOLS\Assets Converter for STEP, next
 to the exe, by hand.
-The version number comes from version.py, so after a release only the text
-needs checking.
+The manuals carry no version number, so a release only makes them again when
+the text changes. The exe's name is written with an ellipsis for the number:
+colleagues are told to take the highest one.
 
 app.png is a screenshot of the window (steps 1 to 3 and the messages). Replace
 it when the window changes; its size is read from the file.
@@ -31,7 +32,6 @@ from reportlab.platypus import (CondPageBreak, Image, KeepTogether, ListFlowable
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from version import APP_VERSION as V  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
 OUT.mkdir(parents=True, exist_ok=True)
@@ -188,8 +188,6 @@ def page_frame(footer):
         canvas.setFillColor(colors.white)
         canvas.setFont("Segoe-Bold", 10)
         canvas.drawString(20 * mm, h - 7.8 * mm, "Assets Converter for STEP")
-        canvas.setFont("Segoe", 9)
-        canvas.drawRightString(w - 20 * mm, h - 7.8 * mm, V)
         canvas.setFillColor(MUTED)
         canvas.setFont("Segoe", 8.5)
         canvas.drawString(20 * mm, 10 * mm, footer)
@@ -296,8 +294,9 @@ def flowable(block):
 
 
 TOOLS = r"PRODUCT CONTENT\___TOOLS\Assets Converter for STEP"
-# Shared with its version number, so everyone sees which one they have.
-EXE = f"Assets_Converter_for_STEP_v{V}.exe"
+# Shared with its version number, so everyone sees which one they have; the
+# manual leaves the number out, so it does not go stale with every release.
+EXE = "Assets_Converter_for_STEP_v….exe"
 LIST = "Rename_list.xlsx"
 
 # The document types, as in the STEP naming convention, with the folder each
@@ -377,9 +376,9 @@ def pdf_blocks():
 # ─────────────────────────────────────────────────────────────── Nederlands
 NL = {
     "doc_title": "Handleiding Assets Converter for STEP",
-    "subtitle": f"Versie {V} · Productafbeeldingen en documenten klaarmaken voor STEP, "
+    "subtitle": "Productafbeeldingen en documenten klaarmaken voor STEP, "
                 "van leverancierslink tot zip",
-    "footer": f"Lyreco Benelux · Product Content · Handleiding Assets Converter for STEP {V}",
+    "footer": "Lyreco Benelux · Product Content · Handleiding Assets Converter for STEP",
     "toc_head": "Inhoud",
     "toc": ["Wat doet de tool?", "Wat heb je nodig?", "Je mappen", "De eerste keer starten",
             "Werken op je eigen harde schijf (aanbevolen)", "Stap voor stap: één ronde",
@@ -939,9 +938,9 @@ NL = {
 # ─────────────────────────────────────────────────────────────── English
 EN = {
     "doc_title": "User manual Assets Converter for STEP",
-    "subtitle": f"Version {V} · Getting product images and documents ready for STEP, "
+    "subtitle": "Getting product images and documents ready for STEP, "
                 "from supplier link to zip file",
-    "footer": f"Lyreco Benelux · Product Content · User manual Assets Converter for STEP {V}",
+    "footer": "Lyreco Benelux · Product Content · User manual Assets Converter for STEP",
     "toc_head": "Contents",
     "toc": ["What does the tool do?", "What do you need?", "Your folders", "Starting for the first time",
             "Working on your own hard drive (recommended)", "Step by step: one round",
@@ -1528,8 +1527,8 @@ QUICK_W = [17, 22, 17, 62, 45]
 
 QUICK_NL = {
     "doc_title": "Snelstart Assets Converter for STEP",
-    "subtitle": f"Versie {V} · Eén ronde op één pagina. Alle details staan in de handleiding.",
-    "footer": f"Lyreco Benelux · Product Content · Snelstart Assets Converter for STEP {V}",
+    "subtitle": "Eén ronde op één pagina. Alle details staan in de handleiding.",
+    "footer": "Lyreco Benelux · Product Content · Snelstart Assets Converter for STEP",
     "body": [
         ("h", "Eén ronde in 5 stappen"),
         ("table", [["Stap", "Wat doe je?"],
@@ -1574,8 +1573,8 @@ QUICK_NL = {
 
 QUICK_EN = {
     "doc_title": "Quick guide Assets Converter for STEP",
-    "subtitle": f"Version {V} · One round on one page. All details are in the user manual.",
-    "footer": f"Lyreco Benelux · Product Content · Quick guide Assets Converter for STEP {V}",
+    "subtitle": "One round on one page. All details are in the user manual.",
+    "footer": "Lyreco Benelux · Product Content · Quick guide Assets Converter for STEP",
     "body": [
         ("h", "One round in 5 steps"),
         ("table", [["Step", "What to do"],
@@ -1623,4 +1622,4 @@ build(OUT / "Handleiding_Assets_Converter_for_STEP_NL.pdf", NL)
 build(OUT / "Manual_Assets_Converter_for_STEP_EN.pdf", EN)
 build_quick(OUT / "Snelstart_Assets_Converter_for_STEP_NL.pdf", QUICK_NL)
 build_quick(OUT / "Quick_guide_Assets_Converter_for_STEP_EN.pdf", QUICK_EN)
-print(f"Manual and quick guide {V} written to {OUT}")
+print(f"Manual and quick guide written to {OUT}")

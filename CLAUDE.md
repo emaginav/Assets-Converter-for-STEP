@@ -17,7 +17,7 @@ Assets Converter for STEP: a Windows Tkinter app, shipped as a single PyInstalle
 
 ## Releasing a change
 
-1. Raise `APP_VERSION` in [version.py](version.py) (the only place the number lives; spec, exe name, window and manual read it).
+1. Raise `APP_VERSION` in [version.py](version.py) (the only place the number lives; spec, exe name and window read it. The manuals and quick guides carry no version number on purpose, and name the exe `Assets_Converter_for_STEP_v….exe`).
 2. Add an entry at the top of "Version history" in README.md, and update the user-facing README sections that the change affects.
 3. Update the manual text in `manual/make_manual.py` if users see the change.
 4. Commit messages follow the style `Short description (version X.Y.Z)`.
