@@ -1547,7 +1547,7 @@ QUICK_NL = {
         ("bullets", [
             "Plak <b>SAP Code</b> en <b>PG ID</b> uit STEP in kolom A en B (<b>Ctrl+Shift+V</b>, plakken als waarden).",
             "<b>Image number</b>: " + code("0") + " of leeg = hoofdbeeld (" + code("20570139") + "), " + code("1") + " = "
-            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name mag leeg blijven.",
+            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … De tool vult New name in.",
             "<b>Source</b>: een link of de naam van een bestand in " + code("0_Supplier_Downloads") + ".",
             "<b>Varianten</b>: vul de beelden in voor één SAP-code van de PG ID en zet de andere SAP-codes "
             "eronder met <b>Source leeg</b>. Ze krijgen dezelfde beelden onder hun eigen naam.",
@@ -1594,7 +1594,7 @@ QUICK_EN = {
             "Paste <b>SAP Code</b> and <b>PG ID</b> from STEP into columns A and B (<b>Ctrl+Shift+V</b>, paste "
             "values).",
             "<b>Image number</b>: " + code("0") + " or empty = main image (" + code("20570139") + "), " + code("1") + " = "
-            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … New name can stay empty.",
+            + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … The tool fills in New name.",
             "<b>Source</b>: a link or the name of a file in " + code("0_Supplier_Downloads") + ".",
             "<b>Variants</b>: fill in the images for one SAP code of the PG ID and put the other SAP codes "
             "below with <b>Source empty</b>. They get the same images under their own name.",
