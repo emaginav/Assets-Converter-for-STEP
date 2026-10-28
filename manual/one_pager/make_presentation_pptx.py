@@ -10,7 +10,6 @@ they stay in English in both decks. manual/app.png is the window screenshot.
 Colours follow lyreco_theme.py; the font is Jost (PowerPoint substitutes
 another font on a PC without it).
 """
-import sys
 from pathlib import Path
 
 from lxml import etree
@@ -29,8 +28,8 @@ SHOTS = HERE.parent / "shots"
 # logo/Lyreco_logo_positive.svg and Lyreco_logo_negative.svg.
 LOGO_ON_WHITE = HERE / "lyreco_logo_positive.png"
 LOGO_ON_BLUE = HERE / "lyreco_logo_negative.png"
-sys.path.insert(0, str(HERE.parents[1]))
-from version import APP_VERSION as V  # noqa: E402
+# No version number on the slides, as in the manuals: the deck does not go
+# stale with every release.
 
 BLUE = RGBColor(0x2D, 0x2E, 0x87)
 NAVY = RGBColor(0x1E, 0x1F, 0x5E)
@@ -61,12 +60,12 @@ FRISTADS = "…/115699-545_f545_"
 
 TEXT = {
     "EN": {
-        "eyebrow": f"LYRECO BENELUX · PRODUCT CONTENT · VERSION {V}",
+        "eyebrow": "LYRECO BENELUX · PRODUCT CONTENT",
         "lead": "From supplier file to STEP upload with a few clicks. One Windows program downloads and "
                 "renames supplier images and documents, converts them to the Lyreco standard, checks them "
                 "against the Asset Guidelines and packs them for upload.",
         "facts": [("1", "program with buttons"), ("5", "steps per round"), ("0", "Python, terminal or macros")],
-        "page": "Assets Converter for STEP · version " + V,
+        "page": "Assets Converter for STEP",
 
         "steps_kicker": "HOW IT WORKS",
         "steps_title": "One round in five steps",
@@ -202,12 +201,12 @@ TEXT = {
                 ("Your own folder", "Each person picks their folder once; the tool remembers it per user.")],
     },
     "NL": {
-        "eyebrow": f"LYRECO BENELUX · PRODUCT CONTENT · VERSIE {V}",
+        "eyebrow": "LYRECO BENELUX · PRODUCT CONTENT",
         "lead": "Van leveranciersbestand tot upload in STEP met een paar klikken. Eén Windows-programma "
                 "downloadt en hernoemt beelden en documenten van leveranciers, zet ze om naar de "
                 "Lyreco-standaard, toetst ze aan de Asset Guidelines en verpakt ze voor de upload.",
         "facts": [("1", "programma met knoppen"), ("5", "stappen per ronde"), ("0", "Python, terminal of macro's")],
-        "page": "Assets Converter for STEP · versie " + V,
+        "page": "Assets Converter for STEP",
 
         "steps_kicker": "ZO WERKT HET",
         "steps_title": "Eén ronde in vijf stappen",
