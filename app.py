@@ -956,6 +956,13 @@ def self_test(result_file):
                      and not (f.downloads / "444.png").exists()
                      and (f.supplier_done / "24-185_d0.png").exists())
         lines.append(f"rename: {'ok' if rename_ok else renamed}")
+        # Empty New name cells get the name the tool used, a variant all of
+        # its names; a name typed in (111.jpg) stays as it is.
+        listed = {n: name for n, _, _, _, _, name in sf.read_list(sf.list_path(f))}
+        names_ok = listed == {2: "111.jpg", 3: "222_d1.jpg", 4: "222_d1.jpg",
+                              5: "333.jpg", 6: "333_d1.jpg", 7: "444.jpg, 444_d1.jpg"}
+        lines.append(f"new names: {'ok' if names_ok else listed}")
+        rename_ok = rename_ok and names_ok
         pdfs = sp.prepare_pdfs(f, log=lambda _: None)
         pdf_ok = (pdfs is not None and pdfs["ok"] == 3 and len(pdfs["failed"]) == 1
                   and (f.pdfs / "Safety Data Sheet" / "NL" / "SDS_NLBX_111_2026-01-05.pdf").exists()

@@ -10,7 +10,8 @@ the list has
   PG ID     the product group of variants, if any
   Source    a URL, or the name of a file in 0_Supplier_Downloads/
   New name  empty (the SAP code), an ending such as _d1, or a full name
-            such as 14731396_d1.jpg
+            such as 14731396_d1.jpg; an empty one is filled in by the tool
+            with the name it used
   Result    filled in by the tool
 
 One source may appear on several rows: a supplier often uses one picture for
@@ -286,9 +287,10 @@ def _add_howto_sheet(wb):
         "The tool makes the name: 0 -> 14731396, 1 -> 14731396_d1, 2 -> 14731396_d2.",
         "Source:   a web address (https://...) to download, or the name of a file "
         "you put in 0_Supplier_Downloads.",
-        "New name: usually empty: the name comes from SAP Code and Image number. Fill it "
-        "in only for a different name, e.g. 14731396_d1 or just _d1. The extension is not "
-        "used: the tool looks inside the file and gives it the right one (.jpg, .png, ...).",
+        "New name: leave it empty: the name comes from SAP Code and Image number, and the "
+        "tool fills it in for you. Type it yourself only for a different name, e.g. "
+        "14731396_d1 or just _d1. The extension is not used: the tool looks inside the "
+        "file and gives it the right one (.jpg, .png, ...).",
         "Result:   filled in by the tool. Leave it empty.",
         "",
         "VARIANTS: fill in the images only for ONE SAP code of a PG ID, one row per image. "
@@ -698,11 +700,14 @@ def existing_with_stem(directory, stem):
     return None
 
 
-def write_results(path, rows, results, log, sheet=images_sheet, column=5, headers=HEADERS):
-    """Fills the Result column of `sheet`. When the list was opened in Excel
-    in the meantime it can be neither read nor saved, so a copy next to it
-    gets the rows (row number, values...) and their results instead. Returns
-    the path that holds the results."""
+def write_results(path, rows, results, log, sheet=images_sheet, column=5, headers=HEADERS,
+                  names=None):
+    """Fills the Result column of `sheet`, and with `names` ({row number:
+    name}) the empty New name cells, so the list shows what each row was
+    called. A New name typed in is never replaced. When the list was opened
+    in Excel in the meantime it can be neither read nor saved, so a copy next
+    to it gets the rows (row number, values...) and their results instead.
+    Returns the path that holds the results."""
     def fill(ws):
         nonlocal column
         headers_now = [h.lower() for h in _headers_of(ws)]
@@ -713,6 +718,12 @@ def write_results(path, rows, results, log, sheet=images_sheet, column=5, header
         for number, (kind, text) in results.items():
             cell = ws.cell(row=number, column=column, value=text)
             cell.fill = {"ok": OK_FILL, "skipped": SKIP_FILL}.get(kind, FAIL_FILL)
+        if names and "new name" in headers_now:
+            name_column = headers_now.index("new name") + 1
+            for number, name in names.items():
+                cell = ws.cell(row=number, column=name_column)
+                if _text(cell.value) == "":
+                    cell.value = name
 
     try:
         wb = load_workbook(path)
@@ -830,6 +841,12 @@ def prepare(folders, log=print):
                 record(number, stem, "failed", f"Failed: {why}")
                 log(f"ERROR {label}: {why}, for {source}")
                 continue
+            if "," in stem:
+                # The names the tool wrote on a variant row (444.jpg, 444_d1.jpg),
+                # still there after a Source was added to that row.
+                record(number, stem, "failed", "Failed: New name holds several names; empty it")
+                log(f"ERROR {label}: New name '{new_name}' holds several names")
+                continue
             if INVALID_NAME.search(stem):
                 record(number, stem, "failed", "Failed: name contains \\ / : * ? \" < > |")
                 log(f"ERROR {label}: '{new_name}' is not a valid file name")
@@ -931,8 +948,15 @@ def prepare(folders, log=print):
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
     add_variants(folders, variants)
+    # The name of every row for an empty New name cell; a variant row lists
+    # all of its names. Always .jpg, the name it ends up with after the
+    # conversion, even for a PNG: the extension in the list is not used
+    # (target_stem), so the next run with the same list reads the same names.
+    names = {n: ", ".join(dict.fromkeys(name + ".jpg" for _, _, name in e if name))
+             for n, e in results.items()}
     stats["result_file"] = write_results(
-        path, rows, {n: combine_results(e) for n, e in results.items()}, log)
+        path, rows, {n: combine_results(e) for n, e in results.items()}, log,
+        names={n: name for n, name in names.items() if name})
 
     log("")
     log(f"Done: {stats['ok'] - stats['variants']} placed in {folders.downloads.name}, "

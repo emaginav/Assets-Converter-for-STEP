@@ -32,7 +32,8 @@ laptop does not allow this, ask your IT department.
    STEP), the **Image number** (0 or empty for the main image, 1, 2, 3 ...
    for the others) and the **Source**, which is a web address or the name of
    a file you put in `0_Supplier_Downloads`. The tool makes the name:
-   `14731396`, `14731396_d1`, `14731396_d2`, ... **New name** is only needed
+   `14731396`, `14731396_d1`, `14731396_d2`, ... and writes it in **New
+   name** (a variant row gets all its names). Type a New name yourself only
    for a different name (`14731396_d1`, or just `_d1`); when filled in, it
    wins. One source may be on several rows, for several SAP codes.
 
@@ -260,6 +261,11 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9** (2026-10-28): **Download & rename** writes the name each row got
+  in an empty **New name** cell, as the .jpg it becomes after conversion (a
+  variant row gets all its names, `20570128.jpg, 20570128_d1.jpg`), so the
+  list shows what every file is called. A New name typed in is never
+  replaced.
 - **1.8** (2026-10-22): the tool is now called **Assets Converter for STEP**
   (it does documents too, not only images); the exe, manual, quick guide,
   one-pager and presentation carry the new name. The Lyreco logo is in the

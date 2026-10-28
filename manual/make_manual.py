@@ -673,9 +673,9 @@ NL = {
                     + code("2") + ", " + code("3") + " … voor de detailafbeeldingen."],
                    ["Source", "Een link (" + code("https://…") + ") of de naam van een bestand in "
                     + code("0_Supplier_Downloads") + "."],
-                   ["New name", "Meestal leeg: de naam komt uit SAP Code en Image number. Vul hem alleen in "
-                    "voor een afwijkende naam, bv. " + code("14731396_d1") + " of kortweg " + code("_d1")
-                    + ". Ingevuld heeft hij voorrang."],
+                   ["New name", "Laat leeg: de naam komt uit SAP Code en Image number en de tool vult hem "
+                    "zelf in. Typ hem alleen voor een afwijkende naam, bv. " + code("14731396_d1")
+                    + " of kortweg " + code("_d1") + ". Ingevuld heeft hij voorrang."],
                    ["Result", "Vult de tool in. Laat leeg."]], [30, 140]),
         ("sheet", images_simple(["OK (original instead of cache)", "OK",
                                     "Failed: not an image"]), IMAGES_W,
@@ -1222,9 +1222,9 @@ EN = {
                     + ", " + code("3") + " … for the detail images."],
                    ["Source", "A link (" + code("https://…") + ") or the name of a file in "
                     + code("0_Supplier_Downloads") + "."],
-                   ["New name", "Usually empty: the name comes from SAP Code and Image number. Only fill it in "
-                    "for a different name, e.g. " + code("14731396_d1") + " or just " + code("_d1")
-                    + ". When filled in, it wins."],
+                   ["New name", "Leave it empty: the name comes from SAP Code and Image number, and the tool "
+                    "fills it in. Only type it for a different name, e.g. " + code("14731396_d1")
+                    + " or just " + code("_d1") + ". When filled in, it wins."],
                    ["Result", "Filled in by the tool. Leave it empty."]], [30, 140]),
         ("sheet", images_simple(["OK (original instead of cache)", "OK",
                                     "Failed: not an image"]), IMAGES_W,
