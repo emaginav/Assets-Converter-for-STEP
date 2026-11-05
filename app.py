@@ -663,11 +663,13 @@ class App(tk.Tk):
                            f"{placed} image(s) were placed in 2_Image_Downloads.\n\n"
                            f"The Result column in {stats['result_file'].name} says why." + variants)
                 done = self._outcome(stats["ok"] + stats["skipped"], len(stats["failed"]))
-                if stats["refused_page"]:
+                if stats["refused"]:
                     return ("ask", message
-                            + f"\n\nThe website refused {stats['refused']} link(s). Open a page "
-                            "with these links, to save the pictures with your browser?",
-                            stats["refused_page"]), done
+                            + f"\n\nThe website refused {stats['refused']} link(s). They are in "
+                            f"the '{sf.REFUSED_SHEET}' sheet of {stats['result_file'].name}, with "
+                            "the name to save each picture as with your browser.\n\n"
+                            "Open the list now?",
+                            stats["result_file"]), done
                 return ("warn", message), done
             return ("info", f"{placed} image(s) placed in 2_Image_Downloads"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
@@ -1153,9 +1155,10 @@ def self_test_blocked():
 
 def self_test_by_hand(port, hits):
     """Two links the website refuses, and a variant of their PG ID: the round
-    writes REFUSED_PAGE with the names to save them as. Saved by hand under
-    those names, the next round uses the files without asking the website,
-    passes them on to the variant and removes the page."""
+    writes REFUSED_SHEET with the names to save them as, and a Saved tick
+    survives the next round. Saved by hand under those names, the next round
+    uses the files without asking the website, passes them on to the variant
+    and removes the sheet."""
     import tempfile
     from openpyxl import load_workbook
     from PIL import Image
@@ -1174,18 +1177,33 @@ def self_test_by_hand(port, hits):
         # must do for both (it looked only for 44444444 in 1.9.2).
         ws.append([44444444, None, 0, f"http://127.0.0.1:{port}/a.ashx"])
         wb.save(sf.list_path(f))
+        (f.supplier / sf.OLD_REFUSED_PAGE).write_text("1.9.2", encoding="utf-8")
+
+        def refused_rows():
+            wb = load_workbook(sf.list_path(f))
+            if sf.REFUSED_SHEET not in wb.sheetnames:
+                return None
+            return [list(r) for r in wb[sf.REFUSED_SHEET].iter_rows(min_row=2, values_only=True)]
+
         first = sf.prepare(f, log=lambda m: None)
-        page = f.supplier / sf.REFUSED_PAGE
-        text = page.read_text(encoding="utf-8") if page.exists() else ""
-        first_ok = (first["refused"] == 2 and first["refused_page"] == page
-                    and "11111111_d1" in text and len(first["failed"]) == 5)
+        sheet = refused_rows() or []
+        first_ok = (first["refused"] == 2 and len(first["failed"]) == 5
+                    and not (f.supplier / sf.OLD_REFUSED_PAGE).exists()
+                    and [r[:2] for r in sheet] == [["11111111", "22222222, 44444444"],
+                                                   ["11111111_d1", "22222222_d1"]])
+        # A tick in Saved survives a round in which the link is refused again.
+        wb = load_workbook(sf.list_path(f))
+        wb[sf.REFUSED_SHEET]["D2"] = "Yes"
+        wb.save(sf.list_path(f))
+        sf.prepare(f, log=lambda m: None)
+        first_ok = first_ok and [r[3] for r in refused_rows() or []] == ["Yes", None]
         Image.new("RGB", (40, 40), "red").save(f.supplier / "11111111.png")
         Image.new("RGB", (40, 40), "blue").save(f.supplier / "11111111_d1.ashx", "JPEG")
         asked = len(hits)
         second = sf.prepare(f, log=lambda m: None)
         second_ok = (second["ok"] == 5 and not second["failed"] and second["moved"] == 2
                      and (f.downloads / "44444444.png").exists()
-                     and len(hits) == asked and not page.exists()
+                     and len(hits) == asked and refused_rows() is None
                      and (f.downloads / "11111111.png").exists()
                      and (f.downloads / "11111111_d1.jpg").exists()
                      and load_variants(f) == {"22222222": "11111111", "22222222_d1": "11111111_d1"})

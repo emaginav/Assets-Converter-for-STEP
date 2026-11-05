@@ -261,6 +261,13 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.5** (2026-11-05): the refused links go into a **Refused links**
+  sheet of `Rename_list.xlsx` instead of `Refused_links.html` (an old page
+  is removed): per picture the name to save it as, the other names that get
+  it, the link and a **Saved** column to tick, which is kept in the next
+  round. After Download & rename a message points to the sheet and offers
+  to open the list. The sheet goes when nothing is refused any more, and on
+  Archive list.
 - **1.9.4** (2026-11-05): a picture saved by hand for a refused link now
   serves every row with that link, also rows of other SAP codes without a
   PG ID (two SAP codes with the same picture). In 1.9.2 each of those rows
