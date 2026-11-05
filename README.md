@@ -261,6 +261,13 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.1** (2026-11-05): downloads are gentler on supplier websites. The
+  tool waits 2 seconds between two requests to the same website, and after
+  three refusals in a row (HTTP 403, or at once on HTTP 429) it does not try
+  that website's other rows this round; they get **Download failed: the
+  website blocks downloads for now; try again later**, and the log says what
+  to do. Asking ansell.com for a whole list at full speed had its bot
+  protection block the Lyreco network for hours, browsers included.
 - **1.9** (2026-10-28): **Download & rename** writes the name each row got
   in an empty **New name** cell, as the .jpg it becomes after conversion (a
   variant row gets all its names, `20570128.jpg, 20570128_d1.jpg`), so the

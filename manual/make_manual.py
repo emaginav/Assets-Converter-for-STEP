@@ -577,7 +577,10 @@ NL = {
             "veel webshops een verkleinde kopie. De tool haalt automatisch het origineel op, bijvoorbeeld "
             "1500 × 1000 px in plaats van 870 × 580 px.",
             "<b>Websites die automatische downloads weigeren</b> (bv. ansell.com, HTTP 403). De tool probeert "
-            "het dan opnieuw via Windows zelf, zoals de oude macro deed.",
+            "het dan opnieuw via Windows zelf, zoals de oude macro deed. Tussen twee downloads van dezelfde "
+            "website wacht de tool 2 seconden: wie veel bestanden snel na elkaar vraagt, wordt soms een tijd "
+            "geblokkeerd. Weigert een website drie keer na elkaar, dan probeert de tool de rest van die "
+            "website niet meer.",
             "<b>Links met een vraagteken</b> (" + code("…PNG?nocache=175…") + ") mag je gewoon volledig "
             "plakken.",
             "<b>Geen afbeelding, geen bestand.</b> Geeft een link een foutpagina, een onderhoudspagina of een "
@@ -897,6 +900,10 @@ NL = {
                    ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. Download het "
                     "bestand met je browser, zet het in 0_Supplier_Downloads en gebruik de bestandsnaam als "
                     "Source."],
+                   ["Download failed: the website blocks downloads for now; try again later",
+                    "De website heeft de downloads tijdelijk geblokkeerd, meestal een paar uur. Open later één "
+                    "link in je browser: toont die de afbeelding weer, klik dan opnieuw op Download & rename. "
+                    "Wat al gelukt is, wordt overgeslagen."],
                    ["Download failed: website not found", "Typfout in de link, of geen internet."],
                    ["Failed: not an image", "De link geeft geen afbeelding, maar bv. een webpagina of een PDF. "
                     "Open de link in je browser en kopieer het adres van de afbeelding zelf (rechtermuisklik → "
@@ -1136,7 +1143,10 @@ EN = {
             + " give a resized copy on many webshops. The tool fetches the original automatically, for "
             "example 1500 × 1000 px instead of 870 × 580 px.",
             "<b>Websites that refuse automatic downloads</b> (e.g. ansell.com, HTTP 403). The tool then tries "
-            "again through Windows itself, as the old macro did.",
+            "again through Windows itself, as the old macro did. Between two downloads from the same website "
+            "the tool waits 2 seconds: asking many files in a short time sometimes gets you blocked for a "
+            "while. If a website refuses three times in a row, the tool does not try the rest of that "
+            "website.",
             "<b>Links with a question mark</b> (" + code("…PNG?nocache=175…") + ") can be pasted in full.",
             "<b>No image, no file.</b> If a link returns an error page, a maintenance page or a PDF, nothing is "
             "put in " + code("2_Image_Downloads") + ".",
@@ -1446,6 +1456,10 @@ EN = {
                     "supplier's website."],
                    ["Download failed: HTTP 403", "The website refuses the download, also through Windows. Download "
                     "the file with your browser, put it in 0_Supplier_Downloads and use the file name as Source."],
+                   ["Download failed: the website blocks downloads for now; try again later",
+                    "The website has blocked the downloads for a while, usually a few hours. Later, open one link "
+                    "in your browser: when it shows the image again, click Download & rename again. What already "
+                    "worked is skipped."],
                    ["Download failed: website not found", "Typo in the link, or no internet."],
                    ["Failed: not an image", "The link returns something else, such as a web page or a PDF. Open "
                     "the link in your browser and copy the address of the image itself (right-click → Copy image "

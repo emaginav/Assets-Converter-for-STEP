@@ -1071,6 +1071,9 @@ def self_test(result_file):
         lines.append(f"report: {report is not None}, zips: {len(zips)}")
         ok = (ok and AVIF_SUPPORTED and HEIC_SUPPORTED and stats and not stats["failed"]
               and report and len(zips) == 1)
+    blocked_ok, blocked_line = self_test_blocked()
+    lines.append(blocked_line)
+    ok = ok and blocked_ok
     # The header logo is a data file the spec must pack; a missing one only
     # shows as an empty corner, so it is checked here.
     lines.append(f"logo: {'ok' if logo_path().is_file() else 'missing'}")
@@ -1078,6 +1081,53 @@ def self_test(result_file):
     lines.insert(0, "PASS" if ok else "FAIL")
     Path(result_file).write_text("\n".join(lines), encoding="utf-8")
     return 0 if ok else 1
+
+
+def self_test_blocked():
+    """A local website that refuses everything, as ansell.com did: after
+    REFUSALS_TO_STOP refusals the other links are not asked any more, and
+    requests to one website keep PAUSE apart. Returns (ok, line)."""
+    import http.server
+    import tempfile
+    import threading
+    import time
+
+    hits = []
+
+    class Refuse(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(time.monotonic())
+            self.send_error(403)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refuse)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    pause = sf.PAUSE
+    sf.PAUSE = 0.3
+    try:
+        sf.start_round()
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = [sf.download(f"http://127.0.0.1:{server.server_address[1]}/{i}.jpg",
+                                  Path(tmp) / f"{i}.jpg") for i in range(6)]
+        gaps = [b - a for a, b in zip(hits, hits[1:])]
+        refused = sf.REFUSALS_TO_STOP
+        ok = (errors[:refused] == ["HTTP 403"] * refused
+              and errors[refused:] == [sf.BLOCKED] * (6 - refused)
+              and len(hits) <= 2 * refused
+              # Half: the server's clock sees the requests with some jitter
+              # (0.25 s for a pause of 0.3 s); without the pause it is ms.
+              and all(g >= sf.PAUSE * 0.5 for g in gaps)
+              and sf.blocked_hosts() == ["127.0.0.1"])
+        sf.start_round()
+        ok = ok and not sf.blocked_hosts()
+        line = f"blocked website: {'ok' if ok else (errors, len(hits), gaps)}"
+    finally:
+        sf.PAUSE = pause
+        sf.start_round()
+        server.shutdown()
+    return ok, line
 
 
 def main():

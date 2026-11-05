@@ -237,6 +237,7 @@ def _place_pdfs(folders, rpa, log):
     rows_per_local = {}          # local file -> list of kinds of its rows
     # Local temp folder, not the synced person folder: see supplier_files.
     temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_pdf_"))
+    sf.start_round()
 
     def record(number, name, kind, text, local=None):
         results.setdefault(number, []).append((kind, text, name or ""))
@@ -347,6 +348,7 @@ def _place_pdfs(folders, rpa, log):
             except Exception as e:
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
+    sf.log_blocked(log)
     stats["result_file"] = sf.write_results(
         path, rows, {n: sf.combine_results(e) for n, e in results.items()}, log,
         sheet=lambda wb: wb[sf.PDF_SHEET], column=sf.PDF_RESULT_COLUMN, headers=sf.PDF_HEADERS)

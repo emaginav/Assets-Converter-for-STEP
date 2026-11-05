@@ -59,6 +59,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -155,6 +156,58 @@ FORMAT_EXTS = {
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 TIMEOUT = 30
+
+# Seconds between two requests to the same website. Without a pause a list of
+# 50 rows fires about 100 requests in a minute (a refused one is tried twice,
+# see download_with_windows), and in November 2026 ansell.com's bot
+# protection (Imperva) then blocked the whole Lyreco network for hours,
+# browsers included.
+PAUSE = 2.0
+# After this many refusals in a row (HTTP 403) from one website, its other
+# rows are not tried this round: every further request only makes a block
+# last longer. One 403 can be a single protected file, so not after the first.
+REFUSALS_TO_STOP = 3
+BLOCKED = "the website blocks downloads for now; try again later"
+
+_last_request = {}   # host -> time.monotonic() of the last request to it
+_refusals = {}       # host -> refusals in a row
+_blocked = set()     # hosts that stopped answering this round
+
+
+def start_round():
+    """Forgets which websites blocked the previous round: a block is
+    temporary, so each click on a download button tries again."""
+    _refusals.clear()
+    _blocked.clear()
+
+
+def blocked_hosts():
+    return sorted(_blocked)
+
+
+def log_blocked(log):
+    """Explains a block once, after the round, instead of on every row."""
+    for host in blocked_hosts():
+        log(f"NOTE: {host} refused the downloads, so its other rows were not tried. "
+            "Websites do this when many files are asked in a short time; it usually "
+            "passes after a few hours. Open one link in your browser: when it shows the "
+            "picture again, click the download button again (what is done is skipped).")
+
+
+def _host(url):
+    try:
+        return (urllib.parse.urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _wait_turn(host):
+    if not host:
+        return
+    wait = _last_request.get(host, 0) + PAUSE - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_request[host] = time.monotonic()
 
 INVALID_NAME = re.compile(r'[\\/:*?"<>|]')
 
@@ -624,12 +677,19 @@ def download_with_windows(url, part):
 
 def download(url, target):
     """Downloads to `target` via a .part file, so a broken download never
-    leaves a half file under the real name. Returns None or an error text."""
+    leaves a half file under the real name. Returns None or an error text.
+    Waits PAUSE seconds between requests to one website and asks nothing more
+    of a website that blocks (see REFUSALS_TO_STOP)."""
+    host = _host(url)
+    if host in _blocked:
+        return BLOCKED
     part = target.with_name(target.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    _wait_turn(host)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response, open(part, "wb") as out:
             shutil.copyfileobj(response, out)
+        _refusals.pop(host, None)
         if part.stat().st_size == 0:
             part.unlink()
             return "empty file"
@@ -639,11 +699,18 @@ def download(url, target):
         error = f"HTTP {e.code}"
         part.unlink(missing_ok=True)
         try:
+            _wait_turn(host)
             if download_with_windows(url, part):
+                _refusals.pop(host, None)
                 part.replace(target)
                 return None
         except Exception:
             pass  # report the original HTTP error, that one says more
+        if e.code in (403, 429):
+            _refusals[host] = _refusals.get(host, 0) + 1
+            # 429 is "too many requests": the website says it outright.
+            if e.code == 429 or _refusals[host] >= REFUSALS_TO_STOP:
+                _blocked.add(host)
     except urllib.error.URLError as e:
         if isinstance(e.reason, socket.gaierror):
             error = "website not found"
@@ -808,6 +875,7 @@ def prepare(folders, log=print):
     # usually synced to Teams, where half downloads would be uploaded too and
     # the folder comes back read-only, so it could not be removed afterwards.
     temp_dir = Path(tempfile.mkdtemp(prefix="ImageConverterSTEP_"))
+    start_round()
     # Names converted (1_Converted_images) or zipped (5_Uploaded) in an earlier
     # run, read once: 5_Uploaded holds thousands of files after a few months.
     done_before = {}
@@ -947,6 +1015,7 @@ def prepare(folders, log=print):
             except Exception as e:
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
+    log_blocked(log)
     add_variants(folders, variants)
     # The name of every row for an empty New name cell; a variant row lists
     # all of its names. Always .jpg, the name it ends up with after the
