@@ -429,6 +429,11 @@ def _add_howto_sheet(wb):
         "  20570117   PG_23029680                  -> 20570117 and 20570117_d1",
         "  7304303                  0              24-185_d0.jpg  -> 7304303",
         "",
+        "REFUSED LINKS sheet: only there when a website refused downloads. Open the links "
+        "one at a time in your browser, save each picture in 0_Supplier_Downloads under the "
+        "name in 'Save as' and click 'Download & rename' again. Nothing else in the list "
+        "needs to change.",
+        "",
         "PDF sheet: one row per document to place in the PDF folder next to Images "
         "(Assets_downloads\\PDF), in the folder of its type and language, e.g. "
         "PDF\\Safety Data Sheet\\NL. Click 'Download PDFs' in the app.",

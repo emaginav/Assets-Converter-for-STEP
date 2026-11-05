@@ -58,6 +58,18 @@ laptop does not allow this, ask your IT department.
    (Result: "original instead of cache"), and falls back to the link itself
    if there is no original. Other links, including anything after a `?`, are
    used exactly as pasted.
+
+   **Websites that refuse the tool.** Some websites (ansell.com) refuse
+   automatic downloads, and block a whole network for hours when asked too
+   much at once. The tool therefore waits 2 seconds between two requests to
+   the same website and, after three refusals in a row, does not try that
+   website's other rows this round. The refused links go into a **Refused
+   links** sheet of the list, one row per picture with the name to save it
+   as. Open the links one at a time in your browser, save each picture in
+   `0_Supplier_Downloads` under that name (any extension) and click
+   **Download & rename** again: the tool uses your files instead of the
+   links, for every row with that link and for the variants. The sheet goes
+   away when nothing is refused any more.
    Nothing in `2_Image_Downloads` is overwritten; a SAP name that is already
    there is skipped, and so is one already converted or zipped
    (`1_Converted_images`, `5_Uploaded`), so a list that was not emptied does

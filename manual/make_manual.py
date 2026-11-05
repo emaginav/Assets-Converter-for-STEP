@@ -658,13 +658,15 @@ NL = {
         ("h1", "7  Werken met de Excel-lijst"),
         ("p", "Alles wat de tool in stap 2 moet doen, staat in één Excel-bestand: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Klik op <b>Open list</b> om het te openen; bestaat het nog "
-              "niet, dan maakt de tool het aan. Het heeft drie tabbladen:"),
+              "niet, dan maakt de tool het aan. Het heeft drie tabbladen, soms vier:"),
         ("table", [["Tabblad", "Waarvoor?"],
                    ["Images", "De afbeeldingen: één rij per afbeelding. Wordt gebruikt door <b>Download & "
                     "rename</b>."],
                    ["PDF", "De documenten: één rij per document. Wordt gebruikt door <b>Download PDFs</b> "
                     "(hoofdstuk 9)."],
-                   ["How to", "Uitleg en voorbeelden, ook in het Engels. De tool leest dit tabblad niet."]],
+                   ["How to", "Uitleg en voorbeelden, ook in het Engels. De tool leest dit tabblad niet."],
+                   ["Refused links", "Alleen als een website downloads weigerde: per afbeelding de link en "
+                    "de naam waaronder je ze zelf opslaat (hoofdstuk 11). Verdwijnt vanzelf als alles gelukt is."]],
          [30, 140]),
         ("h2", "Het tabblad Images"),
         ("table", [["Kolom", "Wat vul je in?"],
@@ -1222,11 +1224,14 @@ EN = {
         ("h1", "7  Working with the Excel list"),
         ("p", "Everything the tool has to do in step 2 is in one Excel file: " + code(LIST) + " in "
               + code("0_Supplier_Downloads") + ". Click <b>Open list</b> to open it; if it does not exist yet, "
-              "the tool creates it. It has three sheets:"),
+              "the tool creates it. It has three sheets, sometimes four:"),
         ("table", [["Sheet", "What for?"],
                    ["Images", "The images: one row per image. Used by <b>Download & rename</b>."],
                    ["PDF", "The documents: one row per document. Used by <b>Download PDFs</b> (chapter 9)."],
-                   ["How to", "Explanation and examples. The tool does not read this sheet."]], [30, 140]),
+                   ["How to", "Explanation and examples. The tool does not read this sheet."],
+                   ["Refused links", "Only when a website refused downloads: per picture the link and the "
+                    "name to save it as yourself (chapter 11). Goes away by itself when everything worked."]],
+         [30, 140]),
         ("h2", "The Images sheet"),
         ("table", [["Column", "What to fill in"],
                    ["SAP Code", "The product's SAP code, e.g. " + code("14731396") + "."],
