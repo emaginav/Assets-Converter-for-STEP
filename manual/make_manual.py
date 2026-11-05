@@ -907,6 +907,9 @@ NL = {
                     "link in je browser: toont die de afbeelding weer, klik dan opnieuw op Download & rename. "
                     "Wat al gelukt is, wordt overgeslagen."],
                    ["Download failed: website not found", "Typfout in de link, of geen internet."],
+                   ["Failed: path too long for Windows; give the file a shorter name",
+                    "De bestandsnaam is te lang voor Windows (in een diepe Teams-map meer dan ±95 tekens). "
+                    "Geef het bestand een kortere naam en zet die naam in Source."],
                    ["Failed: not an image", "De link geeft geen afbeelding, maar bv. een webpagina of een PDF. "
                     "Open de link in je browser en kopieer het adres van de afbeelding zelf (rechtermuisklik → "
                     "Afbeeldingsadres kopiëren). Ligt de website van de leverancier tijdelijk plat, probeer dan "
@@ -1465,6 +1468,9 @@ EN = {
                     "in your browser: when it shows the image again, click Download & rename again. What already "
                     "worked is skipped."],
                    ["Download failed: website not found", "Typo in the link, or no internet."],
+                   ["Failed: path too long for Windows; give the file a shorter name",
+                    "The file name is too long for Windows (in a deep Teams folder, more than about 95 "
+                    "characters). Give the file a shorter name and put that name in Source."],
                    ["Failed: not an image", "The link returns something else, such as a web page or a PDF. Open "
                     "the link in your browser and copy the address of the image itself (right-click → Copy image "
                     "address). If the supplier's website is down for a while, try again later: rows that "

@@ -195,6 +195,24 @@ def log_blocked(log):
             "picture again, click the download button again (what is done is skipped).")
 
 
+# Windows refuses a path of 260 characters or more unless long paths are
+# switched on, which they are not on Lyreco laptops (checked November 2026).
+# Without this check such a file showed as "not an image" or "not found". A
+# deep Teams person folder leaves about 95 characters for a supplier's name.
+MAX_PATH = 259
+NAME_TOO_LONG = "path too long for Windows; give the file a shorter name"
+FOLDER_TOO_LONG = "path too long for Windows; use a folder with a shorter path"
+
+
+def too_long(path):
+    return sys.platform == "win32" and len(str(Path(path).absolute())) > MAX_PATH
+
+
+def log_too_long(log, label, path, advice):
+    log(f"ERROR {label}: {path.name} - its full path has {len(str(path.absolute()))} characters, "
+        f"Windows allows {MAX_PATH}; {advice}")
+
+
 # The page with the links a website refused, for saving them by hand. Lives in
 # 0_Supplier_Downloads, where those files must go; removed when nothing is
 # refused any more.
@@ -1028,6 +1046,10 @@ def prepare(folders, log=print):
                     log(f"ERROR {label}: {source} not found in {folders.supplier.name}")
                     continue
                 origin = local
+            if local is not None and too_long(local):
+                record(number, stem, "failed", f"Failed: {NAME_TOO_LONG}", local)
+                log_too_long(log, label, local, "give it a shorter name and put that in Source")
+                continue
 
             ext, fmt = real_extension(origin)
             if ext is None:
@@ -1046,6 +1068,10 @@ def prepare(folders, log=print):
                 continue
 
             target = folders.downloads / (stem + ext)
+            if too_long(target):
+                record(number, stem, "failed", f"Failed: {FOLDER_TOO_LONG}", local)
+                log_too_long(log, label, target, "choose a person folder with a shorter path")
+                continue
             try:
                 shutil.copy2(origin, target)
             except Exception as e:

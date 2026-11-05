@@ -315,6 +315,10 @@ def _place_pdfs(folders, rpa, log):
                     log(f"ERROR {label}: {source} not found in {folders.supplier.name}")
                     continue
                 origin = local
+            if local is not None and sf.too_long(local):
+                record(number, name, "failed", f"Failed: {sf.NAME_TOO_LONG}", local)
+                sf.log_too_long(log, label, local, "give it a shorter name and put that in Source")
+                continue
 
             if not is_pdf(origin):
                 record(number, name, "failed", "Failed: not a PDF", local)
@@ -322,6 +326,10 @@ def _place_pdfs(folders, rpa, log):
                 continue
 
             target = target_dir / name
+            if sf.too_long(target):
+                record(number, name, "failed", f"Failed: {sf.FOLDER_TOO_LONG}", local)
+                sf.log_too_long(log, label, target, "choose a person folder with a shorter path")
+                continue
             try:
                 # Normally there already: every person's PDF folder has the
                 # full structure. Made here for a type or language it lacks.

@@ -261,6 +261,11 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.3** (2026-11-05): a file whose full path is too long for Windows
+  (over 259 characters; long paths are off on Lyreco laptops) now gets
+  **Failed: path too long for Windows; give the file a shorter name**
+  instead of "not an image" or "not found". In a deep Teams folder that
+  happens with a supplier file name of more than about 95 characters.
 - **1.9.2** (2026-11-05): when a website refuses links (HTTP 403 or 429),
   **Download & rename** writes `Refused_links.html` in
   `0_Supplier_Downloads`, with each refused link and the name to save its

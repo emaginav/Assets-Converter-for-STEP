@@ -1087,6 +1087,9 @@ def self_test(result_file):
     blocked_ok, blocked_line = self_test_blocked()
     lines.append(blocked_line)
     ok = ok and blocked_ok
+    long_ok, long_line = self_test_long_path()
+    lines.append(long_line)
+    ok = ok and long_ok
     # The header logo is a data file the spec must pack; a missing one only
     # shows as an empty corner, so it is checked here.
     lines.append(f"logo: {'ok' if logo_path().is_file() else 'missing'}")
@@ -1184,6 +1187,37 @@ def self_test_by_hand(port, hits):
                      and load_variants(f) == {"22222222": "11111111", "22222222_d1": "11111111_d1"})
     ok = first_ok and second_ok
     return ok, f"saved by hand: {'ok' if ok else (first, second)}"
+
+
+def self_test_long_path():
+    """A supplier file whose full path is over Windows' limit gets "path too
+    long", not "not an image". The limit is lowered for the test: this
+    laptop cannot even create a path over 259 characters."""
+    import tempfile
+    from openpyxl import load_workbook
+    from PIL import Image
+
+    limit = sf.MAX_PATH
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            f = fl.Folders(Path(tmp) / "Long Test" / "Assets_downloads" / "Images")
+            f.create_missing()
+            sf.make_template(f)
+            short, long_name = "short.png", "a-very-long-supplier-file-name.png"
+            for name in (short, long_name):
+                Image.new("RGB", (40, 40), "red").save(f.supplier / name)
+            wb = load_workbook(sf.list_path(f))
+            wb[sf.IMAGES_SHEET].append([33333333, None, 0, short])
+            wb[sf.IMAGES_SHEET].append([33333333, None, 1, long_name])
+            wb.save(sf.list_path(f))
+            sf.MAX_PATH = len(str((f.supplier / short).absolute())) + 10
+            stats = sf.prepare(f, log=lambda m: None)
+            ok = (stats["ok"] == 1
+                  and stats["failed"] == [(3, f"Failed: {sf.NAME_TOO_LONG}")]
+                  and (f.supplier / long_name).exists())
+    finally:
+        sf.MAX_PATH = limit
+    return ok, f"path too long: {'ok' if ok else stats}"
 
 
 def main():
