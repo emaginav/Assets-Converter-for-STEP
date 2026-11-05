@@ -1170,17 +1170,21 @@ def self_test_by_hand(port, hits):
         ws.append([11111111, "PG_1", 0, f"http://127.0.0.1:{port}/a.ashx"])
         ws.append([11111111, "PG_1", 1, f"http://127.0.0.1:{port}/b.ashx"])
         ws.append([22222222, "PG_1", None, None])
+        # Same picture as 11111111, without a PG ID: one file saved by hand
+        # must do for both (it looked only for 44444444 in 1.9.2).
+        ws.append([44444444, None, 0, f"http://127.0.0.1:{port}/a.ashx"])
         wb.save(sf.list_path(f))
         first = sf.prepare(f, log=lambda m: None)
         page = f.supplier / sf.REFUSED_PAGE
         text = page.read_text(encoding="utf-8") if page.exists() else ""
         first_ok = (first["refused"] == 2 and first["refused_page"] == page
-                    and "11111111_d1" in text and len(first["failed"]) == 4)
+                    and "11111111_d1" in text and len(first["failed"]) == 5)
         Image.new("RGB", (40, 40), "red").save(f.supplier / "11111111.png")
         Image.new("RGB", (40, 40), "blue").save(f.supplier / "11111111_d1.ashx", "JPEG")
         asked = len(hits)
         second = sf.prepare(f, log=lambda m: None)
-        second_ok = (second["ok"] == 4 and not second["failed"] and second["moved"] == 2
+        second_ok = (second["ok"] == 5 and not second["failed"] and second["moved"] == 2
+                     and (f.downloads / "44444444.png").exists()
                      and len(hits) == asked and not page.exists()
                      and (f.downloads / "11111111.png").exists()
                      and (f.downloads / "11111111_d1.jpg").exists()

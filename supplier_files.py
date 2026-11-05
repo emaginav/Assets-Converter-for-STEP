@@ -971,6 +971,17 @@ def prepare(folders, log=print):
         if local is not None:
             rows_per_local.setdefault(local, []).append(kind)
 
+    # A link on several rows (two SAP codes with the same picture, without a
+    # PG ID) needs only one picture saved by hand, under any of its names:
+    # REFUSED_PAGE shows only the first. Looked up before the loop, so it
+    # does not matter which of the names comes first in the list.
+    by_hand_for = {}             # url -> file saved by hand for it
+    for _, source, stem, _, _, donor_stem in jobs:
+        if source and is_url(source) and source not in by_hand_for and (donor_stem or stem):
+            found = find_local(folders, donor_stem or stem)
+            if found is not None:
+                by_hand_for[source] = found
+
     try:
         for number, source, stem, new_name, pg, donor_stem in jobs:
             label = f"row {number}"
@@ -1023,7 +1034,7 @@ def prepare(folders, log=print):
             # A picture the user saved by hand under its name (see
             # REFUSED_PAGE) takes the place of a link the website refused. A
             # variant looks for its donor's name, the name on the page.
-            by_hand = find_local(folders, donor_stem or stem) if is_url(source) else None
+            by_hand = by_hand_for.get(source) if is_url(source) else None
             if by_hand is not None:
                 local = origin = by_hand
             elif is_url(source):

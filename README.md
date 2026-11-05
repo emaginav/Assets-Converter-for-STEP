@@ -261,6 +261,10 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.4** (2026-11-05): a picture saved by hand for a refused link now
+  serves every row with that link, also rows of other SAP codes without a
+  PG ID (two SAP codes with the same picture). In 1.9.2 each of those rows
+  looked only for its own name and asked the website again.
 - **1.9.3** (2026-11-05): a file whose full path is too long for Windows
   (over 259 characters; long paths are off on Lyreco laptops) now gets
   **Failed: path too long for Windows; give the file a shorter name**
