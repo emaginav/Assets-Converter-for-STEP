@@ -379,3 +379,5 @@ folder would make every colleague pick their folder again.
   different moments can be moved to DONE one by one. Larger tick boxes.
 - **1.0** (2026-10-07): first version. Convert, report, zip and move to DONE,
   with the same rules as the `new-person` scripts.
+#   A s s e t s - C o n v e r t e r - f o r - S T E P  
+ 
