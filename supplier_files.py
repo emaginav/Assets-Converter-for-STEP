@@ -71,6 +71,7 @@ import asset_guidelines as ag
 # Importing image_convert also registers the AVIF and HEIC readers with Pillow.
 from image_convert import IMAGE_EXTS, add_variants, unique_target
 from PIL import Image
+from version import APP_NAME
 
 LIST_NAME = "Rename_list.xlsx"
 IMAGES_SHEET = "Images"
@@ -192,6 +193,61 @@ def log_blocked(log):
             "Websites do this when many files are asked in a short time; it usually "
             "passes after a few hours. Open one link in your browser: when it shows the "
             "picture again, click the download button again (what is done is skipped).")
+
+
+# The page with the links a website refused, for saving them by hand. Lives in
+# 0_Supplier_Downloads, where those files must go; removed when nothing is
+# refused any more.
+REFUSED_PAGE = "Refused_links.html"
+
+
+def is_refusal(error):
+    return error in ("HTTP 403", "HTTP 429", BLOCKED)
+
+
+def write_refused_page(folders, refused, log=print):
+    """Writes REFUSED_PAGE for `refused` (url -> name to save it as) and
+    returns its path, or removes an old one and returns None. A page, not a
+    tab per link: opening 30 links at once is what gets a network blocked."""
+    import html
+    page = folders.supplier / REFUSED_PAGE
+    if not refused:
+        page.unlink(missing_ok=True)
+        return None
+    rows = "\n".join(
+        f'<tr><td><b>{html.escape(name)}</b></td><td><a href="{html.escape(url)}" target="_blank" '
+        f'rel="noreferrer">{html.escape(url if len(url) <= 90 else url[:87] + "…")}</a></td></tr>'
+        for url, name in refused.items())
+    folder = html.escape(str(folders.supplier))
+    page.write_text(f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>Refused links</title>
+<style>
+body {{ font-family: Segoe UI, Arial, sans-serif; margin: 24px; color: #1a1a1a; background: #fff; }}
+h1 {{ font-size: 20px; color: #003da5; }}
+li {{ margin: 4px 0; }}
+table {{ border-collapse: collapse; margin-top: 12px; }}
+td {{ border-bottom: 1px solid #ddd; padding: 6px 12px 6px 0; vertical-align: top; }}
+a:visited {{ color: #888; }}
+code {{ background: #f2f2f2; padding: 1px 4px; }}
+</style></head><body>
+<h1>{len(refused)} link(s) the website refused</h1>
+<p>The website refused these downloads from {html.escape(APP_NAME)}. You can save the pictures
+with your browser instead:</p>
+<ol>
+<li>Click a link and wait until the picture is shown. <b>Open them one at a time</b>:
+opening many at once can get you blocked again.</li>
+<li>Right-click the picture, <i>Save image as…</i>, and save it in<br><code>{folder}</code><br>
+with the name in the first column. The extension the browser suggests does not matter.</li>
+<li>When they are all saved, click <b>Download &amp; rename</b> again. The tool uses your
+files instead of the links, also for the variants.</li>
+</ol>
+<p>Does a link show <i>Access Denied</i>? Then the website blocks your browser too. Try again in a few hours.</p>
+<table>{rows}</table>
+</body></html>
+""", encoding="utf-8")
+    log(f"NOTE: {len(refused)} refused link(s) are in {folders.supplier.name}\\{REFUSED_PAGE}, "
+        "to save them with your browser")
+    return page
 
 
 def _host(url):
@@ -866,7 +922,8 @@ def prepare(folders, log=print):
         log(f"{filled} variant row(s) get the images of their PG ID")
 
     stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None,
-             "variants": 0}      # ok includes the variants
+             "variants": 0, "refused": 0, "refused_page": None}   # ok includes the variants
+    refused = {}                 # url the website refused -> name to save it as by hand
     results = {}                 # row number -> [(kind, text, file name)]
     downloaded = {}              # url -> (temp file, error, used original)
     placed = {}                  # lower-case stem -> source that placed it this round
@@ -945,7 +1002,13 @@ def prepare(folders, log=print):
 
             local = None
             from_original = False
-            if is_url(source):
+            # A picture the user saved by hand under its name (see
+            # REFUSED_PAGE) takes the place of a link the website refused. A
+            # variant looks for its donor's name, the name on the page.
+            by_hand = find_local(folders, donor_stem or stem) if is_url(source) else None
+            if by_hand is not None:
+                local = origin = by_hand
+            elif is_url(source):
                 if source not in downloaded:
                     temp = temp_dir / f"download_{len(downloaded) + 1}"
                     error, from_original = fetch(source, temp)
@@ -954,6 +1017,8 @@ def prepare(folders, log=print):
                 if error:
                     record(number, stem, "failed", f"Download failed: {error}")
                     log(f"ERROR {label}: download failed ({error}): {source}")
+                    if is_refusal(error):
+                        refused.setdefault(source, donor_stem or stem)
                     continue
                 origin = temp
             else:
@@ -995,6 +1060,8 @@ def prepare(folders, log=print):
                 notes.append(f"is {fmt}, so {target.name}")
             if from_original:
                 notes.append("original instead of cache")
+            if by_hand is not None:
+                notes.append(f"from {by_hand.name}, saved by hand")
             text = f"OK ({'; '.join(notes)})" if notes else "OK"
             record(number, stem, "ok", text, local)
             short = source if len(source) <= 60 else "…" + source[-59:]
@@ -1016,6 +1083,8 @@ def prepare(folders, log=print):
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
     log_blocked(log)
+    stats["refused"] = len(refused)
+    stats["refused_page"] = write_refused_page(folders, refused, log)
     add_variants(folders, variants)
     # The name of every row for an empty New name cell; a variant row lists
     # all of its names. Always .jpg, the name it ends up with after the

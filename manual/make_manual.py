@@ -897,9 +897,11 @@ NL = {
                     "gespeld. Hoofdletters maken niet uit."],
                    ["Download failed: HTTP 404", "De link bestaat niet (meer). Kopieer de link opnieuw van de "
                     "website van de leverancier."],
-                   ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. Download het "
-                    "bestand met je browser, zet het in 0_Supplier_Downloads en gebruik de bestandsnaam als "
-                    "Source."],
+                   ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. De tool maakt "
+                    "dan de pagina Refused_links.html in 0_Supplier_Downloads en stelt voor die te openen. "
+                    "Open de links één voor één, sla elke afbeelding op in 0_Supplier_Downloads met de naam "
+                    "die ernaast staat, en klik opnieuw op Download & rename. De lijst hoef je niet aan te "
+                    "passen."],
                    ["Download failed: the website blocks downloads for now; try again later",
                     "De website heeft de downloads tijdelijk geblokkeerd, meestal een paar uur. Open later één "
                     "link in je browser: toont die de afbeelding weer, klik dan opnieuw op Download & rename. "
@@ -1454,8 +1456,10 @@ EN = {
                     "differently. Upper and lower case do not matter."],
                    ["Download failed: HTTP 404", "The link does not exist (any more). Copy it again from the "
                     "supplier's website."],
-                   ["Download failed: HTTP 403", "The website refuses the download, also through Windows. Download "
-                    "the file with your browser, put it in 0_Supplier_Downloads and use the file name as Source."],
+                   ["Download failed: HTTP 403", "The website refuses the download, also through Windows. The tool "
+                    "then makes the page Refused_links.html in 0_Supplier_Downloads and offers to open it. Open "
+                    "the links one by one, save each picture in 0_Supplier_Downloads with the name next to it, "
+                    "and click Download & rename again. The list does not need to change."],
                    ["Download failed: the website blocks downloads for now; try again later",
                     "The website has blocked the downloads for a while, usually a few hours. Later, open one link "
                     "in your browser: when it shows the image again, click Download & rename again. What already "
@@ -1576,8 +1580,8 @@ QUICK_NL = {
                    ["Kleuren", "Titel groen = gelukt, oranje 84/87 = deels gelukt. Result groen = OK, geel = "
                     "overgeslagen (bestaat al), rood = mislukt, met de reden."],
                    ["Rename_list.xlsx is open in Excel", "Opslaan, Excel sluiten en opnieuw klikken."],
-                   ["HTTP 403 · Failed: not an image", "Bestand met je browser downloaden, in "
-                    "0_Supplier_Downloads zetten en de bestandsnaam als Source gebruiken."],
+                   ["HTTP 403 · Failed: not an image", "403: afbeeldingen uit Refused_links.html opslaan in "
+                    "0_Supplier_Downloads met de naam ernaast. Anders: zelf downloaden, naam als Source."],
                    ["no Source, and no row of PG_… has one", "Vul de beelden in voor één SAP-code van die PG ID."],
                    ["Opnieuw draaien? Volgende ronde?", "Mag altijd: wat al gelukt is, wordt overgeslagen. Na een "
                     "ronde: lijst sluiten → <b>Archive list</b>."]],
@@ -1623,8 +1627,8 @@ QUICK_EN = {
                    ["Colours", "Title green = done, orange 84/87 = partly done. Result green = OK, yellow = "
                     "skipped (already there), red = failed, with the reason."],
                    ["Rename_list.xlsx is open in Excel", "Save, close Excel and click again."],
-                   ["HTTP 403 · Failed: not an image", "Download the file with your browser, put it in "
-                    "0_Supplier_Downloads and use the file name as Source."],
+                   ["HTTP 403 · Failed: not an image", "403: save the pictures from Refused_links.html in "
+                    "0_Supplier_Downloads with the name next to them. Else: download it yourself, name as Source."],
                    ["no Source, and no row of PG_… has one", "Fill in the images for one SAP code of that PG ID."],
                    ["Run again? Next round?", "Always fine: what already succeeded is skipped. After a round: "
                     "close the list → <b>Archive list</b>."]],

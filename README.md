@@ -261,6 +261,13 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.2** (2026-11-05): when a website refuses links (HTTP 403 or 429),
+  **Download & rename** writes `Refused_links.html` in
+  `0_Supplier_Downloads`, with each refused link and the name to save its
+  picture as, and offers to open it. A picture saved there under that name
+  (any extension) is used instead of the link in the next round, also for
+  the variants, without asking the website again. The page is removed when
+  nothing is refused any more.
 - **1.9.1** (2026-11-05): downloads are gentler on supplier websites. The
   tool waits 2 seconds between two requests to the same website, and after
   three refusals in a row (HTTP 403, or at once on HTTP 429) it does not try

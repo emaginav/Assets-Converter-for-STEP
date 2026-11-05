@@ -628,9 +628,17 @@ class App(tk.Tk):
         if done:
             self._step_done(step, partial=done if isinstance(done, str) else None)
         self._refresh()
-        if result:
+        if result and result[0] == "ask":
+            # ("ask", question, file): opens the file on Yes.
+            _, message, path = result
+            if messagebox.askyesno(APP_NAME, message, icon="warning", parent=self):
+                try:
+                    os.startfile(str(path))
+                except OSError as e:
+                    messagebox.showerror(APP_NAME, f"Cannot open {path.name}:\n\n{e}", parent=self)
+        elif result:
             kind, message = result
-            show = {"error": messagebox.showerror, "warn": messagebox.showwarning,
+            show ={"error": messagebox.showerror, "warn": messagebox.showwarning,
                     "info": messagebox.showinfo}[kind]
             show(APP_NAME, message, parent=self)
 
@@ -651,11 +659,16 @@ class App(tk.Tk):
             variants = (f"\n\n{stats['variants']} variant image(s) get their picture as .jpg "
                         "when you convert." if stats["variants"] else "")
             if stats["failed"]:
-                return ("warn", f"{len(stats['failed'])} row(s) failed and "
-                                f"{placed} image(s) were placed in 2_Image_Downloads.\n\n"
-                                f"The Result column in {stats['result_file'].name} says why."
-                                + variants), \
-                    self._outcome(stats["ok"] + stats["skipped"], len(stats["failed"]))
+                message = (f"{len(stats['failed'])} row(s) failed and "
+                           f"{placed} image(s) were placed in 2_Image_Downloads.\n\n"
+                           f"The Result column in {stats['result_file'].name} says why." + variants)
+                done = self._outcome(stats["ok"] + stats["skipped"], len(stats["failed"]))
+                if stats["refused_page"]:
+                    return ("ask", message
+                            + f"\n\nThe website refused {stats['refused']} link(s). Open a page "
+                            "with these links, to save the pictures with your browser?",
+                            stats["refused_page"]), done
+                return ("warn", message), done
             return ("info", f"{placed} image(s) placed in 2_Image_Downloads"
                             + (f", {stats['skipped']} skipped" if stats["skipped"] else "")
                             + "." + variants + "\n\nNext: step 3, Convert images."), True
@@ -1108,26 +1121,69 @@ def self_test_blocked():
     sf.PAUSE = 0.3
     try:
         sf.start_round()
+        start = time.monotonic()
         with tempfile.TemporaryDirectory() as tmp:
             errors = [sf.download(f"http://127.0.0.1:{server.server_address[1]}/{i}.jpg",
                                   Path(tmp) / f"{i}.jpg") for i in range(6)]
-        gaps = [b - a for a, b in zip(hits, hits[1:])]
+        # Timed on the tool's side: gaps seen by the server vary with how fast
+        # each request arrives (0.09 s once, for a pause of 0.3 s). Each
+        # request after the first waits PAUSE after the one before it.
+        took = time.monotonic() - start
         refused = sf.REFUSALS_TO_STOP
         ok = (errors[:refused] == ["HTTP 403"] * refused
               and errors[refused:] == [sf.BLOCKED] * (6 - refused)
-              and len(hits) <= 2 * refused
-              # Half: the server's clock sees the requests with some jitter
-              # (0.25 s for a pause of 0.3 s); without the pause it is ms.
-              and all(g >= sf.PAUSE * 0.5 for g in gaps)
+              and 0 < len(hits) <= 2 * refused
+              and took >= (len(hits) - 1) * sf.PAUSE * 0.95
               and sf.blocked_hosts() == ["127.0.0.1"])
         sf.start_round()
         ok = ok and not sf.blocked_hosts()
-        line = f"blocked website: {'ok' if ok else (errors, len(hits), gaps)}"
+        line = f"blocked website: {'ok' if ok else (errors, len(hits), round(took, 2))}"
+        hand_ok, hand_line = self_test_by_hand(server.server_address[1], hits)
+        ok = ok and hand_ok
+        line += "\n" + hand_line
     finally:
         sf.PAUSE = pause
         sf.start_round()
         server.shutdown()
     return ok, line
+
+
+def self_test_by_hand(port, hits):
+    """Two links the website refuses, and a variant of their PG ID: the round
+    writes REFUSED_PAGE with the names to save them as. Saved by hand under
+    those names, the next round uses the files without asking the website,
+    passes them on to the variant and removes the page."""
+    import tempfile
+    from openpyxl import load_workbook
+    from PIL import Image
+    from image_convert import load_variants
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f = fl.Folders(Path(tmp) / "Hand Test" / "Assets_downloads" / "Images")
+        f.create_missing()
+        sf.make_template(f)
+        wb = load_workbook(sf.list_path(f))
+        ws = wb[sf.IMAGES_SHEET]
+        ws.append([11111111, "PG_1", 0, f"http://127.0.0.1:{port}/a.ashx"])
+        ws.append([11111111, "PG_1", 1, f"http://127.0.0.1:{port}/b.ashx"])
+        ws.append([22222222, "PG_1", None, None])
+        wb.save(sf.list_path(f))
+        first = sf.prepare(f, log=lambda m: None)
+        page = f.supplier / sf.REFUSED_PAGE
+        text = page.read_text(encoding="utf-8") if page.exists() else ""
+        first_ok = (first["refused"] == 2 and first["refused_page"] == page
+                    and "11111111_d1" in text and len(first["failed"]) == 4)
+        Image.new("RGB", (40, 40), "red").save(f.supplier / "11111111.png")
+        Image.new("RGB", (40, 40), "blue").save(f.supplier / "11111111_d1.ashx", "JPEG")
+        asked = len(hits)
+        second = sf.prepare(f, log=lambda m: None)
+        second_ok = (second["ok"] == 4 and not second["failed"] and second["moved"] == 2
+                     and len(hits) == asked and not page.exists()
+                     and (f.downloads / "11111111.png").exists()
+                     and (f.downloads / "11111111_d1.jpg").exists()
+                     and load_variants(f) == {"22222222": "11111111", "22222222_d1": "11111111_d1"})
+    ok = first_ok and second_ok
+    return ok, f"saved by hand: {'ok' if ok else (first, second)}"
 
 
 def main():
