@@ -273,6 +273,11 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.6** (2026-11-10): PNGs with very large hidden metadata now convert.
+  Ansell PNGs made from layered TIFFs carry the Photoshop layers as text
+  (up to 36 MB for a small picture); the image library refused more than
+  1 MB and the files stayed in `2_Image_Downloads` with "Decompressed data
+  too large". The metadata is still not copied into the JPEG.
 - **1.9.5** (2026-11-05): the refused links go into a **Refused links**
   sheet of `Rename_list.xlsx` instead of `Refused_links.html` (an old page
   is removed): per picture the name to save it as, the other names that get

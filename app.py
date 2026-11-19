@@ -1056,7 +1056,16 @@ def self_test(result_file):
             except Exception as e:
                 lines.append(f"FAIL cannot write .{ext}: {e}")
                 ok = False
+        # A PNG with a text chunk over Pillow's 1 MB limit, as Ansell PNGs
+        # carry their Photoshop layers: it must convert, not stay behind.
+        from PIL import PngImagePlugin
+        text = PngImagePlugin.PngInfo()
+        text.add_text("Raw profile type tiff:37724", "0" * (2 * 1024 * 1024), zip=True)
+        Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(f.downloads / "1bigtext.png", pnginfo=text)
         stats = convert_images(f, log=lambda _: None)
+        big_text_ok = (f.converted / "1bigtext.jpg").exists()
+        lines.append(f"png with big text: {'ok' if big_text_ok else 'not converted'}")
+        ok = ok and big_text_ok
         variants_ok = (stats is not None and stats["variants"] == 2
                        and (f.converted / "444.jpg").exists()
                        and (f.converted / "444_d1.jpg").exists() and not load_variants(f))

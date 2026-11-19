@@ -47,9 +47,18 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageCms, ImageOps
+from PIL import Image, ImageCms, ImageOps, PngImagePlugin
 
 from asset_guidelines import MAX_LONGEST_SIDE
+
+# Pillow refuses a PNG with a text chunk over 1 MB (64 MB for all of them) and
+# raises "Decompressed data too large". Ansell PNGs made from layered TIFFs
+# (ImageMagick) carry the Photoshop layers as text, "Raw profile type
+# tiff:37724": 36 MB for a 522x1499 picture. The text is never used (it is
+# not saved into the JPEG), so the limits are raised instead of failing. Set
+# here, at import, so step 2's format check (supplier_files) gets it too.
+PngImagePlugin.MAX_TEXT_CHUNK = 256 * 1024 * 1024
+PngImagePlugin.MAX_TEXT_MEMORY = 256 * 1024 * 1024
 
 try:
     # Registers AVIF support with older Pillow versions (pip install
