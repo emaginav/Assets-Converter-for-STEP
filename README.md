@@ -30,8 +30,10 @@ laptop does not allow this, ask your IT department.
    `0_Supplier_Downloads`. Per row of the **Images** sheet, fill in the
    **SAP Code** (and the **PG ID** for variants; both can be pasted from
    STEP), the **Image number** (0 or empty for the main image, 1, 2, 3 ...
-   for the others) and the **Source**, which is a web address or the name of
-   a file you put in `0_Supplier_Downloads`. The tool makes the name:
+   for the others) and the **Source**, which is a web address or the
+   supplier's file name of a picture you put in `0_Supplier_Downloads` or
+   already in `2_Image_Downloads` (`h-Green 12924.png`; only the extension
+   may differ). The tool makes the name:
    `14731396`, `14731396_d1`, `14731396_d2`, ... and writes it in **New
    name** (a variant row gets all its names). Type a New name yourself only
    for a different name (`14731396_d1`, or just `_d1`); when filled in, it
@@ -80,7 +82,9 @@ laptop does not allow this, ask your IT department.
    a copy with the Result column goes to `0_Supplier_Downloads\Lists`
    (`Rename_list_2026-10-22_1430.xlsx`) and the Images and PDF sheets are
    empty again, with their dropdowns and the DOC name formula.
-   Skip this step when your images already have SAP names.
+   Skip this step when your images already have SAP names. **Convert**
+   warns when images in `2_Image_Downloads` have no SAP name, because they
+   would reach STEP under that name.
 
    **Documents** (safety data sheets, technical sheets, ...) go on the
    **PDF** sheet of the same list, as on the 'Create DOC name' sheet of the
@@ -273,6 +277,16 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.7** (2026-11-19): pictures you already have under the supplier's
+  name can be in `2_Image_Downloads` too, not only in
+  `0_Supplier_Downloads`: with that name in **Source** they get their SAP
+  name, also when only the extension differs (`.png` listed, `.jpg`
+  saved). The supplier's file then goes to `0_Supplier_Downloads\DONE`,
+  or back to `0_Supplier_Downloads` when a row with it failed, so it is
+  never converted under its own name. A row whose Source already has its
+  SAP name gets **OK**. **Convert** asks before converting images without
+  a SAP name. Before, such rows got "Not found in 0_Supplier_Downloads" and
+  the pictures went to STEP as `h-Green 12924.jpg`.
 - **1.9.6** (2026-11-10): PNGs with very large hidden metadata now convert.
   Ansell PNGs made from layered TIFFs carry the Photoshop layers as text
   (up to 36 MB for a small picture); the image library refused more than

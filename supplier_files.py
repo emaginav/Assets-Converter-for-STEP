@@ -408,8 +408,9 @@ def _add_howto_sheet(wb):
         "if any. Paste both columns from STEP.",
         "Image number: 0 (or empty) for the main image, 1, 2, 3 ... for the others. "
         "The tool makes the name: 0 -> 14731396, 1 -> 14731396_d1, 2 -> 14731396_d2.",
-        "Source:   a web address (https://...) to download, or the name of a file "
-        "you put in 0_Supplier_Downloads.",
+        "Source:   a web address (https://...) to download, or the supplier's file name of "
+        "a picture you put in 0_Supplier_Downloads or already in 2_Image_Downloads. "
+        "It gets its SAP name; the supplier's file goes to 0_Supplier_Downloads\\DONE.",
         "New name: leave it empty: the name comes from SAP Code and Image number, and the "
         "tool fills it in for you. Type it yourself only for a different name, e.g. "
         "14731396_d1 or just _d1. The extension is not used: the tool looks inside the "
@@ -818,19 +819,32 @@ def fetch(url, target):
     return download(url, target), False
 
 
-def find_local(folders, source):
+def find_local(folders, source, also_downloads=False):
     """The file in 0_Supplier_Downloads/ that `source` names, ignoring case.
-    A name without extension matches when exactly one file has that stem."""
-    files = [p for p in folders.supplier.iterdir() if p.is_file()]
-    wanted = source.lower()
-    for p in files:
-        if p.name.lower() == wanted:
-            return p
-    if not Path(source).suffix:
-        same_stem = [p for p in files if p.stem.lower() == wanted]
-        if len(same_stem) == 1:
-            return same_stem[0]
-    return None
+    A name without extension matches when exactly one file has that stem.
+
+    With `also_downloads`, 2_Image_Downloads/ is searched next: colleagues
+    put supplier pictures they already have straight there, and in 1.9.6
+    those rows got "Not found" while Convert sent the pictures to STEP under
+    the supplier's name (h-Green 12924.jpg). An image whose name differs only
+    in its extension also matches (h-Green 12924.png listed, .jpg saved),
+    when it is the only one with that stem: the extension in the list is
+    never used anyway."""
+    def search(directory):
+        files = [p for p in directory.iterdir() if p.is_file()]
+        wanted = source.lower()
+        for p in files:
+            if p.name.lower() == wanted:
+                return p
+        stem = Path(source).stem.lower() if Path(source).suffix.lower() in IMAGE_EXTS else wanted
+        same_stem = [p for p in files if p.stem.lower() == stem
+                     and (p.suffix.lower() in IMAGE_EXTS or not Path(source).suffix)]
+        return same_stem[0] if len(same_stem) == 1 else None
+
+    found = search(folders.supplier)
+    if found is None and also_downloads and folders.downloads.is_dir():
+        found = search(folders.downloads)
+    return found
 
 
 def existing_with_stem(directory, stem):
@@ -972,6 +986,15 @@ def prepare(folders, log=print):
         if local is not None:
             rows_per_local.setdefault(local, []).append(kind)
 
+    def waiting_in_downloads(source):
+        """The file in 2_Image_Downloads that a file name in Source points
+        to, or None. A row skipped because its SAP name is there already
+        still has to take that file out of the folder (see the moves below)."""
+        if not source or is_url(source):
+            return None
+        found = find_local(folders, source, also_downloads=True)
+        return found if found is not None and found.parent == folders.downloads else None
+
     # A link on several rows (two SAP codes with the same picture, without a
     # PG ID) needs only one picture saved by hand, under any of its names:
     # REFUSED_SHEET asks for only the first. Looked up before the loop, so it
@@ -1019,13 +1042,23 @@ def prepare(folders, log=print):
                 continue
             existing = existing_with_stem(folders.downloads, stem)
             if existing is not None:
-                record(number, stem, "skipped", f"Skipped: {existing.name} already exists")
+                # Source is that very file: the picture already has its SAP
+                # name in 2_Image_Downloads, which is what the row asks for.
+                if (not is_url(source) and not donor_stem
+                        and find_local(folders, source, also_downloads=True) == existing):
+                    placed[stem.lower()] = source
+                    record(number, stem, "ok", f"OK ({existing.name} already has its SAP name)")
+                    log(f"OK {label}: {existing.name} already has its SAP name")
+                    continue
+                record(number, stem, "skipped", f"Skipped: {existing.name} already exists",
+                       waiting_in_downloads(source))
                 log(f"NOTE {label}: {existing.name} is already in {folders.downloads.name}, not overwritten")
                 continue
             earlier = done_before.get(stem.lower())
             if earlier is not None:
                 where = earlier.parent.name
-                record(number, stem, "skipped", f"Skipped: already in {where}")
+                record(number, stem, "skipped", f"Skipped: already in {where}",
+                       waiting_in_downloads(source))
                 log(f"NOTE {label}: {earlier.name} is already in {where}, not downloaded again "
                     "(to replace it, delete it there first)")
                 continue
@@ -1055,10 +1088,12 @@ def prepare(folders, log=print):
                     continue
                 origin = temp
             else:
-                local = find_local(folders, source)
+                local = find_local(folders, source, also_downloads=True)
                 if local is None:
-                    record(number, stem, "failed", f"Not found in {folders.supplier.name}")
-                    log(f"ERROR {label}: {source} not found in {folders.supplier.name}")
+                    record(number, stem, "failed",
+                           f"Not found in {folders.supplier.name} or {folders.downloads.name}")
+                    log(f"ERROR {label}: {source} not found in {folders.supplier.name} "
+                        f"or {folders.downloads.name}")
                     continue
                 origin = local
             if local is not None and too_long(local):
@@ -1114,14 +1149,27 @@ def prepare(folders, log=print):
 
     # A supplier file is done when every row that uses it placed an image or
     # was a repeat. One failed row keeps it here, to fix and run again.
+    # One that came from 2_Image_Downloads never stays there, or Convert
+    # would send it to STEP under the supplier's name after all: with a failed
+    # row it goes to 0_Supplier_Downloads, where the next run finds it.
     for local, kinds in rows_per_local.items():
-        if all(k == "ok" for k in kinds) and local.exists():
+        if not local.exists():
+            continue
+        from_downloads = local.parent == folders.downloads
+        if all(k == "ok" or (from_downloads and k == "skipped") for k in kinds):
             try:
                 folders.supplier_done.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(local), str(unique_target(folders.supplier_done, local.name)))
                 stats["moved"] += 1
             except Exception as e:
                 log(f"ERROR moving {local.name} to DONE: {e}")
+        elif from_downloads:
+            try:
+                shutil.move(str(local), str(unique_target(folders.supplier, local.name)))
+                log(f"NOTE: {local.name} moved from {folders.downloads.name} to "
+                    f"{folders.supplier.name}: not every row with it worked")
+            except Exception as e:
+                log(f"ERROR moving {local.name} out of {folders.downloads.name}: {e}")
 
     log_blocked(log)
     stats["refused"] = len(refused)

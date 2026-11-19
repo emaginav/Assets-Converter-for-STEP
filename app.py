@@ -320,8 +320,9 @@ class App(tk.Tk):
                          "Fill in the Images sheet of the list in 0_Supplier_Downloads: per row a "
                          "web address or a supplier file name, and the SAP name it should get. The "
                          "images land in 2_Image_Downloads with their SAP name and their real "
-                         "extension (a .png stays .png). Skip this step if your images already "
-                         "have SAP names. Documents go on the PDF sheet and land in the PDF folder "
+                         "extension (a .png stays .png). Pictures you already have under another name "
+                         "can be in 0_Supplier_Downloads or 2_Image_Downloads: put their file name "
+                         "in Source. Skip this step if your images already have SAP names. Documents go on the PDF sheet and land in the PDF folder "
                          "next to Images, e.g. SDS_NLBX_14731396_2026-10-21.pdf for STEP, or "
                          "14731396.pdf for the RPA transfer to SharePoint. 'Make PDF zips' "
                          "bundles all STEP-named PDFs into PDF\\ZIP, at most 400 per zip, and moves "
@@ -759,6 +760,28 @@ class App(tk.Tk):
         if not self._need_folder():
             return
         folders, keep = self.folders, self.keep_originals.get()
+        # Pictures still under a supplier's name would be zipped and reach
+        # STEP like that: in November 2026 h-Green 12924.png etc. went in
+        # straight to 2_Image_Downloads, step 2 was skipped, and STEP got
+        # "h-Green 12924.jpg".
+        try:
+            unnamed = sorted(p.name for p in folders.downloads.iterdir()
+                             if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+                             and not ag.NAME_PATTERN.match(p.stem))
+        except OSError:
+            unnamed = []
+        if unnamed:
+            shown = "\n".join(unnamed[:8]) + (f"\n… and {len(unnamed) - 8} more"
+                                               if len(unnamed) > 8 else "")
+            if not messagebox.askyesno(
+                    APP_NAME,
+                    f"{len(unnamed)} image(s) in 2_Image_Downloads have no SAP name:\n\n{shown}\n\n"
+                    "Converted now, they keep that name and reach STEP like that.\n\n"
+                    f"To rename them: put each file name in Source on the Images sheet of "
+                    f"{sf.LIST_NAME}, with its SAP Code and Image number, and click "
+                    "'Download & rename'.\n\nConvert them anyway?",
+                    icon="warning", default="no", parent=self):
+                return
 
         def work():
             stats = convert_images(folders, keep_originals=keep, log=self.log)
@@ -1101,6 +1124,9 @@ def self_test(result_file):
     long_ok, long_line = self_test_long_path()
     lines.append(long_line)
     ok = ok and long_ok
+    downloads_ok, downloads_line = self_test_in_downloads()
+    lines.append(downloads_line)
+    ok = ok and downloads_ok
     # The header logo is a data file the spec must pack; a missing one only
     # shows as an empty corner, so it is checked here.
     lines.append(f"logo: {'ok' if logo_path().is_file() else 'missing'}")
@@ -1249,6 +1275,44 @@ def self_test_long_path():
     finally:
         sf.MAX_PATH = limit
     return ok, f"path too long: {'ok' if ok else stats}"
+
+
+def self_test_in_downloads():
+    """Supplier pictures put straight into 2_Image_Downloads: a Source naming
+    one gives it its SAP name, also when only the extension differs; one that
+    already has its SAP name is OK; a row skipped because its SAP name is
+    uploaded still takes the file out; one that fails goes to
+    0_Supplier_Downloads. No supplier name stays behind for Convert."""
+    import tempfile
+    from openpyxl import load_workbook
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f = fl.Folders(Path(tmp) / "Downloads Test" / "Assets_downloads" / "Images")
+        f.create_missing()
+        sf.make_template(f)
+        for name in ("h-Green 1.png", "h-Green 2.jpg", "44444443.png", "h-Green 4.png"):
+            Image.new("RGB", (40, 40), "red").save(f.downloads / name)
+        (f.downloads / "h-Green 5.png").write_bytes(b"<html>not a picture</html>")
+        Image.new("RGB", (40, 40), "red").save(f.uploaded / "44444445.jpg")
+        wb = load_workbook(sf.list_path(f))
+        for row in ([44444441, None, 0, "h-Green 1.png"],
+                    [44444442, None, 0, "h-Green 2.png"],      # saved as .jpg
+                    [44444443, None, 0, "44444443.png"],       # already named
+                    [44444444, None, 0, "h-Green 4.png"],
+                    [44444445, None, 0, "h-Green 4.png"],      # already uploaded
+                    [44444446, None, 0, "h-Green 5.png"]):     # not a picture
+            wb[sf.IMAGES_SHEET].append(row)
+        wb.save(sf.list_path(f))
+        stats = sf.prepare(f, log=lambda m: None)
+        left = sorted(p.name for p in f.downloads.iterdir())
+        ok = (stats is not None and stats["ok"] == 4 and stats["skipped"] == 1
+              and len(stats["failed"]) == 1
+              and left == ["44444441.png", "44444442.jpg", "44444443.png", "44444444.png"]
+              and all((f.supplier_done / n).exists()
+                      for n in ("h-Green 1.png", "h-Green 2.jpg", "h-Green 4.png"))
+              and (f.supplier / "h-Green 5.png").exists())
+    return ok, f"source in 2_Image_Downloads: {'ok' if ok else (stats, left)}"
 
 
 def main():

@@ -675,8 +675,9 @@ NL = {
                     + ". Leeg voor een product zonder varianten (hoofdstuk 8)."],
                    ["Image number", code("0") + " of leeg voor de hoofdafbeelding, " + code("1") + ", "
                     + code("2") + ", " + code("3") + " … voor de detailafbeeldingen."],
-                   ["Source", "Een link (" + code("https://…") + ") of de naam van een bestand in "
-                    + code("0_Supplier_Downloads") + "."],
+                   ["Source", "Een link (" + code("https://…") + ") of een leveranciersbestandsnaam. Het "
+                    "bestand staat in " + code("0_Supplier_Downloads") + " of al in "
+                    + code("2_Image_Downloads") + "; het krijgt zijn SAP-naam."],
                    ["New name", "Laat leeg: de naam komt uit SAP Code en Image number en de tool vult hem "
                     "zelf in. Typ hem alleen voor een afwijkende naam, bv. " + code("14731396_d1")
                     + " of kortweg " + code("_d1") + ". Ingevuld heeft hij voorrang."],
@@ -895,8 +896,8 @@ NL = {
                     "Er is niets veranderd."],
                    ["…the results are in Rename_list_result_….xlsx", "De lijst werd geopend terwijl de tool bezig "
                     "was. De bestanden zijn wel geplaatst; de resultaten staan in die kopie."],
-                   ["Not found in 0_Supplier_Downloads", "Het bestand staat niet in de map, of de naam is anders "
-                    "gespeld. Hoofdletters maken niet uit."],
+                   ["Not found in 0_Supplier_Downloads or 2_Image_Downloads", "Het bestand staat in geen van "
+                    "beide mappen, of de naam is anders gespeld. Hoofdletters en de extensie maken niet uit."],
                    ["Download failed: HTTP 404", "De link bestaat niet (meer). Kopieer de link opnieuw van de "
                     "website van de leverancier."],
                    ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. De tool zet "
@@ -1239,8 +1240,9 @@ EN = {
                     + ". Empty for a product without variants (chapter 8)."],
                    ["Image number", code("0") + " or empty for the main image, " + code("1") + ", " + code("2")
                     + ", " + code("3") + " … for the detail images."],
-                   ["Source", "A link (" + code("https://…") + ") or the name of a file in "
-                    + code("0_Supplier_Downloads") + "."],
+                   ["Source", "A link (" + code("https://…") + ") or the supplier's file name. The file is in "
+                    + code("0_Supplier_Downloads") + " or already in " + code("2_Image_Downloads")
+                    + "; it gets its SAP name."],
                    ["New name", "Leave it empty: the name comes from SAP Code and Image number, and the tool "
                     "fills it in. Only type it for a different name, e.g. " + code("14731396_d1")
                     + " or just " + code("_d1") + ". When filled in, it wins."],
@@ -1460,8 +1462,8 @@ EN = {
                     "Nothing has been changed."],
                    ["…the results are in Rename_list_result_….xlsx", "The list was opened while the tool was "
                     "working. The files were placed; the results are in that copy."],
-                   ["Not found in 0_Supplier_Downloads", "The file is not in the folder, or its name is spelled "
-                    "differently. Upper and lower case do not matter."],
+                   ["Not found in 0_Supplier_Downloads or 2_Image_Downloads", "The file is in neither folder, or "
+                    "its name is spelled differently. Upper and lower case and the extension do not matter."],
                    ["Download failed: HTTP 404", "The link does not exist (any more). Copy it again from the "
                     "supplier's website."],
                    ["Download failed: HTTP 403", "The website refuses the download, also through Windows. The tool "
@@ -1576,7 +1578,8 @@ QUICK_NL = {
             "Plak <b>SAP Code</b> en <b>PG ID</b> uit STEP in kolom A en B (<b>Ctrl+Shift+V</b>, plakken als waarden).",
             "<b>Image number</b>: " + code("0") + " of leeg = hoofdbeeld (" + code("20570139") + "), " + code("1") + " = "
             + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … De tool vult New name in.",
-            "<b>Source</b>: een link of de naam van een bestand in " + code("0_Supplier_Downloads") + ".",
+            "<b>Source</b>: een link of een leveranciersbestandsnaam (bestand in " + code("0_Supplier_Downloads")
+            + " of " + code("2_Image_Downloads") + ").",
             "<b>Varianten</b>: vul de beelden in voor één SAP-code van de PG ID en zet de andere SAP-codes "
             "eronder met <b>Source leeg</b>. Ze krijgen dezelfde beelden onder hun eigen naam.",
         ]),
@@ -1623,7 +1626,8 @@ QUICK_EN = {
             "values).",
             "<b>Image number</b>: " + code("0") + " or empty = main image (" + code("20570139") + "), " + code("1") + " = "
             + code("20570139_d1") + ", " + code("2") + " = " + code("_d2") + " … The tool fills in New name.",
-            "<b>Source</b>: a link or the name of a file in " + code("0_Supplier_Downloads") + ".",
+            "<b>Source</b>: a link or the supplier's file name (file in " + code("0_Supplier_Downloads")
+            + " or " + code("2_Image_Downloads") + ").",
             "<b>Variants</b>: fill in the images for one SAP code of the PG ID and put the other SAP codes "
             "below with <b>Source empty</b>. They get the same images under their own name.",
         ]),
