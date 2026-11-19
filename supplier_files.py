@@ -157,6 +157,19 @@ USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 TIMEOUT = 30
 
+
+def accept_language(language):
+    """The Accept-Language header for a PDF row's Language (NLBX -> Dutch).
+    exacompta.com builds its product sheet PDFs on request and ignores the
+    language in the URL (/nl/product/45313D/pdf): without this header every
+    one came back in French, the site's default (November 2026). A browser
+    sends it always, which is why the links looked right by hand."""
+    lang = language[:2].lower() if language else ""
+    if not lang.isalpha():
+        return None
+    return f"{lang}-BE,{lang};q=0.9" if lang in ("nl", "fr") else f"{lang}-GB,{lang};q=0.9"
+
+
 # Seconds between two requests to the same website. Without a pause a list of
 # 50 rows fires about 100 requests in a minute (a refused one is tried twice,
 # see download_with_windows), and in November 2026 ansell.com's bot
@@ -751,16 +764,20 @@ def download_with_windows(url, part):
     return result == 0 and part.exists() and part.stat().st_size > 0
 
 
-def download(url, target):
+def download(url, target, language=None):
     """Downloads to `target` via a .part file, so a broken download never
     leaves a half file under the real name. Returns None or an error text.
     Waits PAUSE seconds between requests to one website and asks nothing more
-    of a website that blocks (see REFUSALS_TO_STOP)."""
+    of a website that blocks (see REFUSALS_TO_STOP). `language` (a PDF row's
+    NLBX, FRBX, ENBX) asks the website for that language (accept_language)."""
     host = _host(url)
     if host in _blocked:
         return BLOCKED
     part = target.with_name(target.name + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    headers = {"User-Agent": USER_AGENT}
+    if accept_language(language):
+        headers["Accept-Language"] = accept_language(language)
+    request = urllib.request.Request(url, headers=headers)
     _wait_turn(host)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response, open(part, "wb") as out:

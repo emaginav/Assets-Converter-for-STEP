@@ -694,6 +694,13 @@ class App(tk.Tk):
             where = f"{folders.pdfs.parent.name}\\{folders.pdfs.name}"
             renamed = (f"\n\n{stats['renamed']} PDF(s) already there were renamed to their SAP code."
                        if stats["renamed"] else "")
+            if stats["same_language"]:
+                # The files are placed, so this is a note, not a failure: the
+                # website may simply have one document for every language.
+                renamed += (f"\n\n{stats['same_language']} PDF(s) are the same file in two or more "
+                            "languages. The website may have given its own language instead of "
+                            "the one in the link. Open them and check: their Result in "
+                            f"{sf.LIST_NAME} starts with 'Check the language'.")
             # The colour of step 2 stays about the images: PDFs do not go on
             # to steps 3-5, so they say nothing about where the round stands.
             if stats["failed"]:
@@ -1127,6 +1134,9 @@ def self_test(result_file):
     downloads_ok, downloads_line = self_test_in_downloads()
     lines.append(downloads_line)
     ok = ok and downloads_ok
+    language_ok, language_line = self_test_pdf_language()
+    lines.append(language_line)
+    ok = ok and language_ok
     # The header logo is a data file the spec must pack; a missing one only
     # shows as an empty corner, so it is checked here.
     lines.append(f"logo: {'ok' if logo_path().is_file() else 'missing'}")
@@ -1275,6 +1285,74 @@ def self_test_long_path():
     finally:
         sf.MAX_PATH = limit
     return ok, f"path too long: {'ok' if ok else stats}"
+
+
+def self_test_pdf_language():
+    """A local website that, like exacompta.com, answers in the language the
+    request asks for and ignores the URL: the NLBX and FRBX rows of one link
+    must get a Dutch and a French document, not the same one twice."""
+    import http.server
+    import tempfile
+    import threading
+    from openpyxl import load_workbook
+
+    class ByLanguage(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            # /same/ ignores the language, as a website with a cookie does.
+            asked = "fixed" if "/same/" in self.path else self.headers.get("Accept-Language", "none")
+            # A translation is seldom the same size: Dutch runs longer here.
+            title = {"nl": "Productfiche", "fr": "Fiche produit"}.get(asked[:2], "Fiche produit")
+            body = (b"%PDF-1.4\n1 0 obj << /Title (" + title.encode() + b") >> endobj\n% "
+                    + asked.encode() + b"\n%%EOF\n")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ByLanguage)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    pause = sf.PAUSE
+    sf.PAUSE = 0
+    try:
+        sf.start_round()
+        with tempfile.TemporaryDirectory() as tmp:
+            f = fl.Folders(Path(tmp) / "Language Test" / "Assets_downloads" / "Images")
+            f.create_missing()
+            sf.make_template(f)
+            url = f"http://127.0.0.1:{server.server_address[1]}/product/45313D/pdf"
+            wb = load_workbook(sf.list_path(f))
+            same = url.replace("/product/", "/same/")
+            for r, (sap, language, link) in enumerate([("23020061", "NLBX", url),
+                                                       ("23020061", "FRBX", url),
+                                                       ("23002148", "NLBX", same),
+                                                       ("23002148", "FRBX", same)], start=2):
+                for c, value in enumerate([sap, None, "TS", language, 2026, 11, 17, link],
+                                          start=1):
+                    wb[sf.PDF_SHEET].cell(row=r, column=c, value=value)
+            wb.save(sf.list_path(f))
+            stats = sp.prepare_pdfs(f, rpa=True, log=lambda _: None)
+            sheet = f.pdfs / "Technical Sheet"
+            got = {lang: (sheet / lang / "23020061.pdf").read_bytes() if (sheet / lang / "23020061.pdf").exists()
+                   else b"" for lang in ("NL", "FR")}
+            result = [load_workbook(sf.list_path(f))[sf.PDF_SHEET].cell(row=r, column=sf.PDF_RESULT_COLUMN).value
+                      for r in range(2, 6)]
+            # The right language for the first link; the second gives one
+            # file twice, which both its rows flag in yellow.
+            ok = (stats is not None and stats["ok"] == 4 and stats["same_language"] == 2
+                  and b"nl-BE" in got["NL"] and b"fr-BE" in got["FR"]
+                  and result[0].startswith("OK") and result[1].startswith("OK")
+                  and result[2].startswith("Check the language: same file as FRBX")
+                  and result[3].startswith("Check the language: same file as NLBX"))
+            got["result"] = result
+    finally:
+        sf.PAUSE = pause
+        sf.start_round()
+        server.shutdown()
+    return ok, f"pdf language: {'ok' if ok else (stats, got)}"
 
 
 def self_test_in_downloads():

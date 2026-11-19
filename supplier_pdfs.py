@@ -25,7 +25,8 @@ The files land in the PDF folder next to the Images folder, in the folder of
 their type and language: PDF/Safety Data Sheet/NL/SDS_NLBX_....pdf. Every
 person's PDF folder has that structure already. A download that
 is not a PDF (an HTML error page, an image) is not placed, and nothing there
-is overwritten. As with images, a URL on several rows is downloaded once and
+is overwritten. As with images, a URL on several rows is downloaded once (per language:
+the website is asked for the row's language, see sf.accept_language) and
 supplier files whose rows all succeeded move to 0_Supplier_Downloads/DONE/.
 
 For the RPA way of working the files are not uploaded to STEP by hand but
@@ -58,6 +59,73 @@ def _number(value):
     """A whole number from a cell: 10, 10.0 or "10"; None otherwise."""
     text = sf._text(value)
     return int(text) if text.isdigit() else None
+
+
+def pdf_title(path):
+    """The document title a PDF carries (/Title), or None. Read from the raw
+    bytes, which is enough for the small product sheets of suppliers; a title
+    in a compressed object is simply not found."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    start = data.find(b"/Title")
+    if start < 0:
+        return None
+    open_at = data.find(b"(", start, start + 20)
+    close_at = data.find(b")", open_at + 1)
+    if open_at < 0 or close_at < 0:
+        return None
+    raw = data[open_at + 1:close_at]
+    if raw.startswith(b"\xfe\xff"):
+        return raw[2:].decode("utf-16-be", "replace").strip() or None
+    return raw.decode("latin-1").strip() or None
+
+
+def same_document(a, b):
+    """True when two PDFs look like one document: the same size to the byte,
+    and the same title when both have one. exacompta.com's NL, FR and EN
+    sheets were the French one three times, with other bytes (each made on
+    request, with its own time stamp) but the same size and the same title,
+    "fiche produit 45313D". Real translations hardly ever have the same size
+    to the byte, and when they do, their titles still differ."""
+    try:
+        if a.stat().st_size != b.stat().st_size:
+            return False
+    except OSError:
+        return False
+    title_a, title_b = pdf_title(a), pdf_title(b)
+    return not (title_a and title_b and title_a != title_b)
+
+
+def flag_same_language(placed_docs, results, folders, log):
+    """Marks the rows whose document of one SAP code and type is the same file
+    in two languages: a website that decides the language by itself (a
+    cookie, a setting, the browser's language) gives every row its default
+    language, whatever the link says. The tool cannot ask every website for
+    the right language, but it can see when it went wrong. The file stays;
+    the Result turns yellow and asks to check it. Returns how many rows."""
+    groups = {}
+    for number, sap, doc_type, language, target in placed_docs:
+        groups.setdefault((sap, doc_type), []).append((number, language, target))
+    flagged = 0
+    for docs in groups.values():
+        for number, language, target in docs:
+            same = sorted({other for _, other, t in docs
+                           if other != language and same_document(target, t)})
+            if not same:
+                continue
+            where = target.parent.relative_to(folders.pdfs.parent)
+            text = f"Check the language: same file as {', '.join(same)} ({where})"
+            entries = results.get(number, [])
+            for i, (kind, _, name) in enumerate(entries):
+                if kind == "ok" and name == target.name:
+                    entries[i] = ("skipped", text, name)
+                    break
+            flagged += 1
+            log(f"WARNING row {number}: {where}\\{target.name} is the same file as the "
+                f"{', '.join(same)} one; open it and check its language")
+    return flagged
 
 
 def read_pdf_list(path):
@@ -230,9 +298,11 @@ def _place_pdfs(folders, rpa, log):
     if filled:
         log(f"{filled} variant row(s) get the documents of their PG ID")
 
-    stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None}
+    stats = {"ok": 0, "skipped": 0, "failed": [], "moved": 0, "result_file": None,
+             "same_language": 0}
     results = {}                 # row number -> [(kind, text, file name)]
-    downloaded = {}              # url -> (temp file, error)
+    placed_docs = []             # (row number, sap, type, language, file) placed this round
+    downloaded = {}              # (url, language) -> (temp file, error)
     placed = {}                  # lower-case target path -> source that placed it this round
     rows_per_local = {}          # local file -> list of kinds of its rows
     # Local temp folder, not the synced person folder: see supplier_files.
@@ -299,11 +369,14 @@ def _place_pdfs(folders, rpa, log):
 
             local = None
             if sf.is_url(source):
-                if source not in downloaded:
+                # Per language too: one URL can give a document per language
+                # (see sf.accept_language), so NL and FR are fetched apart.
+                fetched = (source, sf._text(language).upper())
+                if fetched not in downloaded:
                     temp = temp_dir / f"download_{len(downloaded) + 1}"
-                    error = sf.download(source, temp)
-                    downloaded[source] = (None if error else temp, error)
-                origin, error = downloaded[source]
+                    error = sf.download(source, temp, language=fetched[1])
+                    downloaded[fetched] = (None if error else temp, error)
+                origin, error = downloaded[fetched]
                 if error:
                     record(number, name, "failed", f"Download failed: {error}")
                     log(f"ERROR {label}: download failed ({error}): {source}")
@@ -340,6 +413,8 @@ def _place_pdfs(folders, rpa, log):
                 log(f"ERROR {label}: cannot write {name}: {e}")
                 continue
             placed[key] = source
+            placed_docs.append((number, sf._text(sap).upper(), sf._text(doc_type).upper(),
+                                sf._text(language).upper(), target))
             record(number, name, "ok",
                    f"OK ({where}" + (f"; from {filled_down}, {pg})" if filled_down else ")"), local)
             short = source if len(source) <= 60 else "…" + source[-59:]
@@ -356,6 +431,7 @@ def _place_pdfs(folders, rpa, log):
             except Exception as e:
                 log(f"ERROR moving {local.name} to DONE: {e}")
 
+    stats["same_language"] = flag_same_language(placed_docs, results, folders, log)
     sf.log_blocked(log)
     stats["result_file"] = sf.write_results(
         path, rows, {n: sf.combine_results(e) for n, e in results.items()}, log,

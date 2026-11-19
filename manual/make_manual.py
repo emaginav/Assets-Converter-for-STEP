@@ -900,6 +900,10 @@ NL = {
                     "beide mappen, of de naam is anders gespeld. Hoofdletters en de extensie maken niet uit."],
                    ["Download failed: HTTP 404", "De link bestaat niet (meer). Kopieer de link opnieuw van de "
                     "website van de leverancier."],
+                   ["Check the language: same file as FRBX", "De PDF is hetzelfde bestand als die in de andere "
+                    "taal. Sommige websites kiezen zelf de taal, wat de link ook zegt. Open de PDF en kijk de "
+                    "taal na. Is ze fout: wis de PDF, download hem met de hand in 0_Supplier_Downloads en zet zijn "
+                    "naam in URL."],
                    ["Download failed: HTTP 403", "De website weigert de download, ook via Windows. De tool zet "
                     "de geweigerde links dan in Rename_list.xlsx › tabblad Refused links, met de naam "
                     "waaronder je elke afbeelding opslaat. Open de links één voor één, sla elke afbeelding op "
@@ -1466,6 +1470,10 @@ EN = {
                     "its name is spelled differently. Upper and lower case and the extension do not matter."],
                    ["Download failed: HTTP 404", "The link does not exist (any more). Copy it again from the "
                     "supplier's website."],
+                   ["Check the language: same file as FRBX", "The PDF is the same file as the one in the other "
+                    "language. Some websites choose the language themselves, whatever the link says. Open the "
+                    "PDF and check its language. If it is wrong: delete the PDF, download it by hand into "
+                    "0_Supplier_Downloads and put its name in URL."],
                    ["Download failed: HTTP 403", "The website refuses the download, also through Windows. The tool "
                     "then puts the refused links in Rename_list.xlsx › sheet Refused links, with the name to "
                     "save each picture as. Open the links one by one, save each picture in 0_Supplier_Downloads "

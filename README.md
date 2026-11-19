@@ -277,6 +277,17 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.8** (2026-11-19): **Download PDFs** asks the website for the
+  language of each row (NLBX Dutch, FRBX French, ENBX English), as a browser
+  does. exacompta.com ignores the language in its links and gave every
+  technical sheet in French; the NL, FR and EN files were three copies of
+  the French one. A link on rows of several languages is now downloaded
+  once per language. Not every website can be asked (some keep the
+  language in a cookie), so the tool also checks afterwards: when the
+  document of one SAP code and type is the same file in two languages (same
+  size, and same title when both have one), its Result turns yellow with
+  **Check the language: same file as FRBX**. The file is placed all the
+  same; open it and check.
 - **1.9.7** (2026-11-19): pictures you already have under the supplier's
   name can be in `2_Image_Downloads` too, not only in
   `0_Supplier_Downloads`: with that name in **Source** they get their SAP
