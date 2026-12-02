@@ -497,7 +497,7 @@ class App(tk.Tk):
         self.settings["last_folder"] = str(images_dir)
         save_settings(self.settings)
         self.log(f"── Folder: {images_dir}")
-        self.log(f"   Zip files will be named Converted_images_{self.folders.person_name()}_part…")
+        self.log(f"   Zip files will be named Converted_images_{self.folders.person_name()}_part…_<date>_<time>.zip")
         self._step_done("1")
         self._refresh()
 
@@ -945,6 +945,8 @@ def self_test(result_file):
     someone converts their first .avif or .heic. The exe has no console, hence
     the file.
     """
+    import re
+    import shutil
     import tempfile
     import zipfile
     from openpyxl import load_workbook
@@ -1102,7 +1104,20 @@ def self_test(result_file):
         lines.append(f"variants: {'ok' if variants_ok else stats and stats['variants']}")
         ok = ok and variants_ok
         report = create_report(f, log=lambda _: None)
+        # An old-style zip of the same name already in DONE must survive.
+        f.zips_done.mkdir(parents=True, exist_ok=True)
+        (f.zips_done / "old.zip").write_bytes(b"earlier upload")
         zips = batch_zip_files(f, log=lambda _: None)
+        stamp_ok = (len(zips) == 1 and re.fullmatch(
+            r"Converted_images_.+_part1_of_1_\d{4}-\d{2}-\d{2}_\d{6}\.zip", zips[0].name))
+        if zips:
+            # Same name waiting and in DONE: moving must not overwrite.
+            shutil.copy(zips[0], f.zips_done / zips[0].name)
+            move_zips_to_done(f, log=lambda _: None)
+            stamp_ok = (stamp_ok and (f.zips_done / "old.zip").read_bytes() == b"earlier upload"
+                        and (f.zips_done / f"{zips[0].stem}_2.zip").exists())
+        lines.append(f"zip names with time: {'ok' if stamp_ok else [z.name for z in zips]}")
+        ok = ok and bool(stamp_ok)
 
         # The same list again after zipping: every image is in 5_Uploaded and
         # is skipped instead of downloaded again. Then the list is archived

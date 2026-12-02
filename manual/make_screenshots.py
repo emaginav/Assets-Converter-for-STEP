@@ -347,7 +347,7 @@ def run(root):
     batch_zip_files(f, log=a.log)
     batch_zip_pdfs(f, log=a.log)
     f.zips_done.mkdir(exist_ok=True)
-    (f.zips_done / "Converted_images_Jan_Peeters_part1_of_1.zip").write_bytes(os.urandom(3 * 1024 * 1024))
+    (f.zips_done / "Converted_images_Jan_Peeters_part1_of_1_2026-12-02_143005.zip").write_bytes(os.urandom(3 * 1024 * 1024))
     a._refresh()
     for name, var in a.zip_vars.items():
         var.set(name.startswith("Converted_images"))

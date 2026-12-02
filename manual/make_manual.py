@@ -620,7 +620,10 @@ NL = {
         ("h2", "Stap 4 · Make zip files"),
         ("p", "Klik op <b>Make zip files</b>. De .jpg's worden gebundeld in zips van maximaal 400 in "
               + code("3_ZIP_uploads_STEP") + " en verhuizen naar het archief " + code("5_Uploaded")
-              + ". Klik op <b>Open zip folder</b> en laad de zips op in STEP. Met <b>Delete old zip files "
+              + ". Klik op <b>Open zip folder</b> en laad de zips op in STEP. Achteraan de naam staan de datum "
+              "en het uur, bv. " + code("Converted_images_Jan_Peeters_part1_of_1_2026-12-02_143005.zip")
+              + ", zodat een nieuwe zip nooit een oudere overschrijft, ook niet in " + code("DONE")
+              + ". Met <b>Delete old zip files "
               "first</b> verwijder je eerst zips van een vorige ronde die nog in de map staan."),
 
         ("h2", "Stap 5 · After uploading to STEP"),
@@ -1193,7 +1196,10 @@ EN = {
         ("h2", "Step 4 · Make zip files"),
         ("p", "Click <b>Make zip files</b>. The .jpg files are bundled into zips of at most 400 in "
               + code("3_ZIP_uploads_STEP") + " and move to the archive " + code("5_Uploaded")
-              + ". Click <b>Open zip folder</b> and upload the zips to STEP. <b>Delete old zip files "
+              + ". Click <b>Open zip folder</b> and upload the zips to STEP. The name ends with the date and "
+              "time, e.g. " + code("Converted_images_Jan_Peeters_part1_of_1_2026-12-02_143005.zip")
+              + ", so a new zip never overwrites an older one, in " + code("DONE") + " neither. "
+              "<b>Delete old zip files "
               "first</b> removes zips from an earlier round that are still in the folder."),
 
         ("h2", "Step 5 · After uploading to STEP"),

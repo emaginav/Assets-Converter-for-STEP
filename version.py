@@ -4,5 +4,5 @@ The window title, the header and the README all show it. When releasing a
 change, update it here and add a line to the version history in README.md.
 """
 
-APP_VERSION = "1.9.8"
+APP_VERSION = "1.9.9"
 APP_NAME = "Assets Converter for STEP"

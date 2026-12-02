@@ -123,7 +123,7 @@ laptop does not allow this, ask your IT department.
    (only with STEP upload chosen). It goes through the whole `PDF` folder and
    bundles every PDF with a full STEP name that is not in a `DONE` folder
    yet into zip files of at most 400, in `PDF\ZIP`, named
-   `PDF_<person>_<date>_part1_of_2.zip`. Each zipped PDF then moves to the
+   `PDF_<person>_part1_of_2_<date>_<time>.zip`. Each zipped PDF then moves to the
    `DONE` folder next to it (`PDF\Safety Data Sheet\NL\DONE`); an older file
    with the same name there is replaced. PDFs without a STEP name are left
    where they are and listed in the messages. After uploading, tick the PDF
@@ -157,7 +157,10 @@ laptop does not allow this, ask your IT department.
    the webshop uses.
 4. **Make zip files.** Click **Make zip files**. The images are bundled into
    zip files of at most 400, in `3_ZIP_uploads_STEP`, and moved to the
-   `5_Uploaded` archive. Click **Open zip folder** and upload the zips to STEP.
+   `5_Uploaded` archive. The zips are named
+   `Converted_images_<person>_part1_of_2_<date>_<time>.zip`: the date and
+   time at the end keep every round's zips apart, so a new zip never
+   overwrites an older one, in `DONE` neither. Click **Open zip folder** and upload the zips to STEP.
 5. **After uploading.** Every zip still waiting in `3_ZIP_uploads_STEP` or
    `PDF\ZIP` has its own tick box. Tick the zips you have uploaded (or click
    **Tick all**), then click **Move ticked zips to DONE**. They move to the
@@ -277,6 +280,13 @@ folder would make every colleague pick their folder again.
 
 ## Version history
 
+- **1.9.9** (2026-12-02): zip names end with the date and time of the round
+  (`Converted_images_<person>_part1_of_1_2026-12-02_143005.zip`, PDF zips
+  likewise). Every round used to get the same names, so a new round
+  overwrote a zip still waiting for upload, and moving a zip to `DONE`
+  overwrote the earlier upload with that name. Moving to `DONE` now never
+  overwrites: a zip whose name is already there (from before 1.9.9) gets
+  `_2`.
 - **1.9.8** (2026-11-19): **Download PDFs** asks the website for the
   language of each row (NLBX Dutch, FRBX French, ENBX English), as a browser
   does. exacompta.com ignores the language in its links and gave every
@@ -409,5 +419,6 @@ folder would make every colleague pick their folder again.
   different moments can be moved to DONE one by one. Larger tick boxes.
 - **1.0** (2026-10-07): first version. Convert, report, zip and move to DONE,
   with the same rules as the `new-person` scripts.
-#   A s s e t s - C o n v e r t e r - f o r - S T E P  
+#   A s s e t s - C o n v e r t e r - f o r - S T E P 
+ 
  
